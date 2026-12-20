@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   InternalServerErrorException,
   Injectable,
   Logger,
@@ -61,6 +62,13 @@ export class OrdersService {
   }
 
   async save(id: string | null, input: OrderParsed, userEmail: string): Promise<ServiceOrder> {
+    // OS finalizada é somente leitura: só pode ser reaberta (status 'aberta').
+    if (id && input.status === 'finalizada') {
+      const current = await this.get(id);
+      if (current.status === 'finalizada') {
+        throw new ConflictException('OS finalizada não pode ser alterada. Reabra a OS para editar.');
+      }
+    }
     const { order, items } = toDbPayload(input);
     const { data, error } = await this.supabase.client.rpc('save_service_order', {
       p_id: id,

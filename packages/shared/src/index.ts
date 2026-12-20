@@ -31,6 +31,17 @@ export const PAYMENT_METHODS = [
   'A combinar',
 ] as const;
 
+export const CREDIT_CARD = 'Cartão de crédito';
+export const MAX_INSTALLMENTS = 12;
+
+/** Texto da forma de pagamento para exibição (ex.: "Cartão de crédito (3x)"). */
+export function paymentLabel(o: { paymentMethod?: string | null; installments?: number | null }): string {
+  if (!o.paymentMethod) return '';
+  return o.paymentMethod === CREDIT_CARD && o.installments
+    ? `${o.paymentMethod} (${o.installments}x)`
+    : o.paymentMethod;
+}
+
 export const orderItemSchema = z.object({
   quantity: z.coerce.number().positive('Quantidade deve ser maior que zero').max(9999),
   description: z.string().trim().min(1, 'Descreva o serviço').max(200),
@@ -62,11 +73,19 @@ export const orderInputSchema = z
     year: optText(10),
     employee: optText(80),
     entryDate: optDate,
-    exitDate: optDate,
+    exitDate: z
+      .string({ required_error: 'Informe a data de saída', invalid_type_error: 'Informe a data de saída' })
+      .min(1, 'Informe a data de saída')
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida'),
     hours: optText(20),
     diagnosis: optText(2000),
     warranty: optText(60),
     paymentMethod: optText(40),
+    /** Parcelas: só vale (e é obrigatório) quando a forma de pagamento é cartão de crédito. */
+    installments: z.preprocess(
+      (v) => (v === '' || v === null ? undefined : v),
+      z.coerce.number().int('Parcelas inválidas').min(1, 'Parcelas inválidas').max(MAX_INSTALLMENTS, 'Parcelas inválidas').optional(),
+    ),
     status: z.enum(ORDER_STATUS).default('aberta'),
     items: z.array(orderItemSchema).max(100).default([]),
   })
@@ -76,6 +95,13 @@ export const orderInputSchema = z
         code: z.ZodIssueCode.custom,
         path: ['exitDate'],
         message: 'A data de saída não pode ser anterior à data de entrada',
+      });
+    }
+    if (v.paymentMethod === CREDIT_CARD && !v.installments) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['installments'],
+        message: 'Informe em quantas vezes foi pago',
       });
     }
     if (v.status === 'finalizada' && v.items.length === 0) {
@@ -123,6 +149,7 @@ export interface ServiceOrder {
   diagnosis: string | null;
   warranty: string | null;
   paymentMethod: string | null;
+  installments: number | null;
   status: OrderStatus;
   total: number;
   items: ServiceOrderItem[];
@@ -137,6 +164,62 @@ export interface OrderListResponse {
   total: number;
   page: number;
   pageSize: number;
+}
+
+/* ---------- Financeiro ---------- */
+
+/** Filtro do relatório: `from` obrigatório; `to` opcional (vazio = só o dia de `from`). */
+export const financeQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de início'),
+    to: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data final inválida')
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
+  })
+  .superRefine((v, ctx) => {
+    if (v.to && v.to < v.from) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['to'],
+        message: 'A data final não pode ser anterior à data inicial',
+      });
+    }
+  });
+export type FinanceQuery = z.output<typeof financeQuerySchema>;
+
+/** Rótulo usado quando a OS finalizada não tem forma de pagamento. */
+export const NO_PAYMENT_METHOD = 'Não informada';
+
+export interface FinanceOrder {
+  id: string;
+  number: number;
+  clientName: string;
+  vehicle: string;
+  plate: string;
+  /** Valor pago (total da OS). */
+  total: number;
+  /** Forma de pagamento "pura" (ou NO_PAYMENT_METHOD); usada para agrupar/filtrar. */
+  method: string;
+  installments: number | null;
+  entryDate: string | null;
+  exitDate: string | null;
+}
+
+export interface FinanceMethodSummary {
+  method: string;
+  total: number;
+  count: number;
+}
+
+export interface FinanceReport {
+  from: string;
+  to: string;
+  total: number;
+  count: number;
+  byMethod: FinanceMethodSummary[];
+  orders: FinanceOrder[];
 }
 
 export const createUserSchema = z.object({

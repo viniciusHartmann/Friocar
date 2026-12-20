@@ -5,6 +5,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { FirebaseAuthGuard } from './auth/auth.guard';
 import { Env, validateEnv } from './config/env';
 import { FirebaseService } from './firebase/firebase.service';
+import { FinanceController } from './finance/finance.controller';
+import { FinanceService } from './finance/finance.service';
 import { HealthController } from './health/health.controller';
 import { OrdersController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
@@ -23,11 +25,12 @@ import { UsersService } from './users/users.service';
       ],
     }),
   ],
-  controllers: [HealthController, OrdersController, UsersController],
+  controllers: [HealthController, OrdersController, FinanceController, UsersController],
   providers: [
     FirebaseService,
     SupabaseService,
     OrdersService,
+    FinanceService,
     UsersService,
     // Ordem importa: primeiro rate limit, depois autenticação.
     { provide: APP_GUARD, useClass: ThrottlerGuard },

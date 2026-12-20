@@ -12,13 +12,18 @@ Sistema web (responsivo) para cadastrar, consultar e enviar ordens de serviço d
 
 O PDF **não é guardado**: é montado em tempo real a partir dos dados salvos. No celular, "Enviar por WhatsApp" abre o compartilhamento nativo já com o PDF anexado; no desktop baixa o arquivo (`Nome - Veículo - PLACA.pdf`) e abre o WhatsApp Web.
 
+## Documentação
+- [Manual de uso](docs/USO.md) — para quem usa o sistema na oficina.
+- [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md) — arquitetura, regras de negócio e como alterar o código.
+
 ## Estrutura
 
 ```
 apps/web         Next.js (login, OS, usuários, PDF)
 apps/api         NestJS (guard Firebase, OS, usuários, health, rate limit)
 packages/shared  schemas Zod e tipos compartilhados web/api
-supabase/migrations/0001_service_orders.sql
+supabase/migrations/   0001 (tabelas), 0002 (cidade/UF), 0003 (parcelas) — rodar em ordem no SQL Editor
+docs/                  USO.md e DESENVOLVIMENTO.md
 ```
 
 > Gerenciador: **npm workspaces** (não precisa instalar pnpm). Node 20+.

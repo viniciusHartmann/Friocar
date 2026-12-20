@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { FilePlus2, LogOut, Search, Users } from 'lucide-react';
+import { FilePlus2, LogOut, Search, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth-context';
 const NAV = [
   { href: '/os/nova', label: 'Nova OS', icon: FilePlus2 },
   { href: '/os', label: 'Consultar OS', icon: Search },
+  { href: '/financeiro', label: 'Financeiro', icon: Wallet },
   { href: '/usuarios', label: 'Usuários', icon: Users },
 ];
 
@@ -80,7 +81,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 sm:p-6 md:pb-6">{children}</main>
 
         {/* Barra inferior (mobile) */}
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-slate-200 bg-white md:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white md:hidden">
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href}
               className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold ${

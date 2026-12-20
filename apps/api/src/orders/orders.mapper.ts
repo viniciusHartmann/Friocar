@@ -1,4 +1,4 @@
-import { OrderParsed, ServiceOrder, ServiceOrderItem, ServiceOrderSummary } from '@friocar/shared';
+import { CREDIT_CARD, OrderParsed, ServiceOrder, ServiceOrderItem, ServiceOrderSummary } from '@friocar/shared';
 
 const toSnake = (k: string) => k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
 const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -8,6 +8,8 @@ export function toDbPayload(input: OrderParsed) {
   const { items, ...fields } = input;
   const order: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) order[toSnake(k)] = v ?? null;
+  // Parcelas só existem para cartão de crédito.
+  if (input.paymentMethod !== CREDIT_CARD) order.installments = null;
   return {
     order,
     items: items.map((i) => ({

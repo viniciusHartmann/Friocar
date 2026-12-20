@@ -1,5 +1,5 @@
 ﻿import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import type { ServiceOrder } from '@friocar/shared';
+import { paymentLabel, type ServiceOrder } from '@friocar/shared';
 import { brl, dateBR } from '@/lib/format';
 
 const BRAND = '#0865A0';
@@ -120,7 +120,7 @@ export function OrderPdf({ order, logoUrl }: { order: ServiceOrder; logoUrl: str
 
         <View style={s.row}>
           <Field label="Garantia:" value={order.warranty} />
-          <Field label="Forma de pagamento:" value={order.paymentMethod} />
+          <Field label="Forma de pagamento:" value={paymentLabel(order)} />
         </View>
 
         <View style={s.signatures} wrap={false}>

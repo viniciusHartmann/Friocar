@@ -83,7 +83,7 @@ export default function OrdersListPage() {
             <table className="hidden w-full text-left text-sm md:table">
               <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
-                  <th className="px-4 py-3">Nº</th><th className="px-4 py-3">Entrada</th>
+                  <th className="px-4 py-3">Nº</th><th className="px-4 py-3">Entrada</th><th className="px-4 py-3">Saída</th>
                   <th className="px-4 py-3">Cliente</th><th className="px-4 py-3">Veículo</th>
                   <th className="px-4 py-3">Placa</th><th className="px-4 py-3 text-right">Total</th>
                   <th className="px-4 py-3">Status</th>
@@ -97,6 +97,7 @@ export default function OrdersListPage() {
                       <Link href={`/os/${o.id}`} className="text-brand-700 hover:underline">#{o.number}</Link>
                     </td>
                     <td className="px-4 py-3">{dateBR(o.entryDate)}</td>
+                    <td className="px-4 py-3">{dateBR(o.exitDate) || '—'}</td>
                     <td className="px-4 py-3">{o.clientName}</td>
                     <td className="px-4 py-3">{o.vehicle}</td>
                     <td className="px-4 py-3 font-mono">{o.plate}</td>
@@ -119,7 +120,7 @@ export default function OrdersListPage() {
                     <div className="font-semibold text-slate-900">{o.clientName}</div>
                     <div className="text-sm text-slate-600">{o.vehicle} · <span className="font-mono">{o.plate}</span></div>
                     <div className="flex justify-between text-sm text-slate-500">
-                      <span>{dateBR(o.entryDate)}</span>
+                      <span>Entrada {dateBR(o.entryDate)} · Saída {dateBR(o.exitDate) || '—'}</span>
                       <span className="font-semibold text-slate-800">{brl(o.total)}</span>
                     </div>
                   </Link>

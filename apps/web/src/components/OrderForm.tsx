@@ -2,12 +2,14 @@
 
 import {
   calcTotal,
+  CREDIT_CARD,
+  MAX_INSTALLMENTS,
   orderInputSchema,
   PAYMENT_METHODS,
   type OrderStatus,
   type ServiceOrder,
 } from '@friocar/shared';
-import { CarFront, ClipboardList, MapPin, Plus, Search, Save, Trash2, User, Wrench, CheckCircle2, RotateCcw } from 'lucide-react';
+import { CarFront, ClipboardList, MapPin, Plus, Search, Save, Trash2, User, Wrench, CheckCircle2, RotateCcw, Lock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -18,7 +20,7 @@ const TEXT_FIELDS = [
   'clientName', 'phone', 'email', 'cpf', 'cnpj',
   'address', 'addressNumber', 'neighborhood', 'city', 'state', 'zipCode',
   'vehicle', 'plate', 'color', 'year',
-  'employee', 'entryDate', 'exitDate', 'hours', 'warranty', 'paymentMethod', 'diagnosis',
+  'employee', 'entryDate', 'exitDate', 'hours', 'warranty', 'paymentMethod', 'installments', 'diagnosis',
 ] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 
@@ -49,7 +51,7 @@ function maskCnpj(raw: string) {
 const num = (s: string) => Number(String(s).replace(',', '.'));
 
 function fromOrder(o?: ServiceOrder) {
-  const values = Object.fromEntries(TEXT_FIELDS.map((f) => [f, (o?.[f] as string | null | undefined) ?? ''])) as Record<TextField, string>;
+  const values = Object.fromEntries(TEXT_FIELDS.map((f) => [f, String(o?.[f] ?? '')])) as Record<TextField, string>;
   if (!o) {
     values.entryDate = todayISO();
     values.city = 'Joinville';
@@ -67,6 +69,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
   const [values, setValues] = useState(init.values);
   const [items, setItems] = useState<ItemState[]>(init.items);
   const [status, setStatus] = useState<OrderStatus>(initial?.status ?? 'aberta');
+  const locked = status === 'finalizada';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -186,7 +189,13 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
   );
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void save(status); }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (!locked) void save(status); }} className="space-y-4">
+      {locked && (
+        <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <Lock size={16} /> Esta OS está finalizada e não pode ser alterada. Clique em <strong>Reabrir OS</strong> para editar.
+        </p>
+      )}
+      <fieldset disabled={locked} className="contents">
       <section className="card">
         <h2 className="section-title"><User size={16} /> Cliente</h2>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -251,18 +260,34 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
             type: 'date', max: values.exitDate || undefined,
             onValue: (v) => setValues((s) => ({ ...s, entryDate: v, exitDate: s.exitDate && v && s.exitDate < v ? v : s.exitDate })),
           })}
-          {field('exitDate', 'Data de saída', { type: 'date', min: values.entryDate || undefined })}
+          {field('exitDate', 'Data de saída', { type: 'date', required: true, min: values.entryDate || undefined })}
           {field('hours', 'Horas (Hs)')}
           {field('employee', 'Funcionário')}
           {field('warranty', 'Garantia', { placeholder: 'Ex.: 06 meses' })}
           <div>
             <label className="label" htmlFor="paymentMethod">Forma de pagamento</label>
             <select id="paymentMethod" className="input" value={values.paymentMethod}
-              onChange={(e) => set('paymentMethod', e.target.value)}>
+              onChange={(e) => setValues((s) => ({
+                ...s,
+                paymentMethod: e.target.value,
+                installments: e.target.value === CREDIT_CARD ? s.installments || '1' : '',
+              }))}>
               <option value="">Selecione…</option>
               {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </div>
+          {values.paymentMethod === CREDIT_CARD && (
+            <div>
+              <label className="label" htmlFor="installments">Parcelas<span className="text-red-600"> *</span></label>
+              <select id="installments" className={`input ${errors.installments ? 'input-error' : ''}`}
+                value={values.installments} onChange={(e) => set('installments', e.target.value)}>
+                {Array.from({ length: MAX_INSTALLMENTS }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{n === 1 ? '1x (à vista)' : `${n}x`}</option>
+                ))}
+              </select>
+              {errors.installments && <p className="mt-1 text-xs text-red-600">{errors.installments}</p>}
+            </div>
+          )}
           <div className="sm:col-span-3">
             <label className="label" htmlFor="diagnosis">Diagnóstico do veículo</label>
             <textarea id="diagnosis" rows={3} className="input" value={values.diagnosis}
@@ -324,20 +349,16 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
           </div>
         </div>
       </section>
+      </fieldset>
 
       {formError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
       {notice && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         {status === 'finalizada' ? (
-          <>
-            <button type="button" className="btn-secondary" disabled={busy} onClick={() => save('aberta')}>
-              <RotateCcw size={16} /> Reabrir OS
-            </button>
-            <button type="button" className="btn-primary" disabled={busy} onClick={() => save('finalizada')}>
-              <Save size={16} /> {busy ? 'Salvando…' : 'Salvar alterações'}
-            </button>
-          </>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => save('aberta')}>
+            <RotateCcw size={16} /> {busy ? 'Reabrindo…' : 'Reabrir OS'}
+          </button>
         ) : (
           <>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => save('aberta')}>
