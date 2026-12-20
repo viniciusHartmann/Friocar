@@ -87,7 +87,7 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 |---|---|
 | Campos obrigatórios (cliente, veículo, placa, data de saída) e tamanhos máximos | `orderInputSchema` (shared) |
 | Data de saída ≥ data de entrada | `superRefine` do `orderInputSchema` (shared) **+** `min`/`max` nos inputs de data em `OrderForm.tsx` |
-| Finalizar exige ao menos 1 serviço | `superRefine` (shared) |
+| Finalizar exige ao menos 1 serviço e forma de pagamento | `superRefine` (shared) |
 | Parcelas obrigatórias no cartão de crédito (1–12; o `check` da coluna está na migration 0003) | `CREDIT_CARD`, `MAX_INSTALLMENTS`, `superRefine` (shared); a API zera `installments` se a forma não for cartão (`orders.mapper.ts`); campo em `OrderForm.tsx`; texto "Cartão de crédito (3x)" em `paymentLabel()` (shared) |
 | Formas de pagamento | `PAYMENT_METHODS` (shared) |
 | **OS finalizada não pode ser alterada** (só reaberta) | API: `OrdersService.save` (409); front: `locked` em `OrderForm.tsx` (fieldset desabilitado) |

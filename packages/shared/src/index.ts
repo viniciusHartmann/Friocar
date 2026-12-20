@@ -97,6 +97,13 @@ export const orderInputSchema = z
         message: 'A data de saída não pode ser anterior à data de entrada',
       });
     }
+    if (v.status === 'finalizada' && !v.paymentMethod) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['paymentMethod'],
+        message: 'Informe a forma de pagamento para finalizar a OS',
+      });
+    }
     if (v.paymentMethod === CREDIT_CARD && !v.installments) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

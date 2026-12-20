@@ -28,7 +28,7 @@ Menu **Nova OS**. Campos com `*` são obrigatórios: **nome do cliente, veículo
 
 Botões no fim da tela:
 - **Salvar como aberta** — guarda e deixa a OS em andamento.
-- **Finalizar OS** — guarda e fecha a OS (exige ao menos um serviço).
+- **Finalizar OS** — guarda e fecha a OS (exige ao menos um serviço e a **forma de pagamento**).
 
 ## Abrir, editar e finalizar uma OS
 - OS **aberta**: pode ser editada livremente. Salve com **Salvar como aberta** ou feche com **Finalizar OS**.

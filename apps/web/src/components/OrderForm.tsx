@@ -265,8 +265,8 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
           {field('employee', 'Funcionário')}
           {field('warranty', 'Garantia', { placeholder: 'Ex.: 06 meses' })}
           <div>
-            <label className="label" htmlFor="paymentMethod">Forma de pagamento</label>
-            <select id="paymentMethod" className="input" value={values.paymentMethod}
+            <label className="label" htmlFor="paymentMethod">Forma de pagamento <span className="font-normal text-slate-400">(obrigatória para finalizar)</span></label>
+            <select id="paymentMethod" className={`input ${errors.paymentMethod ? 'input-error' : ''}`} value={values.paymentMethod}
               onChange={(e) => setValues((s) => ({
                 ...s,
                 paymentMethod: e.target.value,
@@ -275,6 +275,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
               <option value="">Selecione…</option>
               {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
+            {errors.paymentMethod && <p className="mt-1 text-xs text-red-600">{errors.paymentMethod}</p>}
           </div>
           {values.paymentMethod === CREDIT_CARD && (
             <div>
