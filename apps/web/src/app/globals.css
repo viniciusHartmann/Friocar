@@ -1,0 +1,66 @@
+﻿@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+
+  /* Azul Friocar (logo: #0865A0) */
+  --color-brand-50: #eef7fc;
+  --color-brand-100: #d9ecf8;
+  --color-brand-200: #b3d9f0;
+  --color-brand-300: #7fbfe4;
+  --color-brand-400: #3f9ad0;
+  --color-brand-500: #1a7fbb;
+  --color-brand-600: #0a70ad;
+  --color-brand-700: #0865a0;
+  --color-brand-800: #065181;
+  --color-brand-900: #043c60;
+
+  /* Azul-claro de apoio (floco de neve) */
+  --color-accent-50: #eef9fd;
+  --color-accent-100: #d6f0fa;
+  --color-accent-600: #1596c9;
+  --color-accent-700: #0f7ba8;
+}
+
+@layer base {
+  body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+}
+
+@utility card {
+  @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6;
+}
+@utility label {
+  @apply mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase;
+}
+@utility input {
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-100;
+}
+@utility input-error {
+  @apply border-red-500 focus:border-red-500 focus:ring-red-500/20;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white hover:bg-brand-800;
+}
+@utility btn-secondary {
+  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+}
+@utility btn-accent {
+  @apply btn bg-accent-600 text-white hover:bg-accent-700;
+}
+@utility btn-whatsapp {
+  @apply btn bg-emerald-600 text-white hover:bg-emerald-700;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+}
+@utility section-title {
+  @apply mb-3 flex items-center gap-2 text-sm font-bold text-brand-700;
+}
+
+
+

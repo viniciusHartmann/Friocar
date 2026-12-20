@@ -1,0 +1,47 @@
+import { OrderParsed, ServiceOrder, ServiceOrderItem, ServiceOrderSummary } from '@friocar/shared';
+
+const toSnake = (k: string) => k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+
+/** Converte o corpo validado (camelCase) no JSON esperado pela função SQL (snake_case). */
+export function toDbPayload(input: OrderParsed) {
+  const { items, ...fields } = input;
+  const order: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) order[toSnake(k)] = v ?? null;
+  return {
+    order,
+    items: items.map((i) => ({
+      quantity: i.quantity,
+      description: i.description,
+      unit_price: i.unitPrice,
+    })),
+  };
+}
+
+type Row = Record<string, unknown>;
+
+export function fromDbRow(row: Row): ServiceOrderSummary {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === 'items' || k === 'created_by') continue;
+    out[toCamel(k)] = v;
+  }
+  out.total = Number(row.total);
+  out.number = Number(row.number);
+  return out as unknown as ServiceOrderSummary;
+}
+
+export function fromDbOrder(row: Row): ServiceOrder {
+  const items = ((row.items as Row[]) ?? [])
+    .slice()
+    .sort((a, b) => Number(a.position) - Number(b.position))
+    .map(
+      (i): ServiceOrderItem => ({
+        id: String(i.id),
+        quantity: Number(i.quantity),
+        description: String(i.description),
+        unitPrice: Number(i.unit_price),
+      }),
+    );
+  return { ...fromDbRow(row), items };
+}

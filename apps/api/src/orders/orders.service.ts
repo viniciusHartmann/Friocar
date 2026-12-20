@@ -1,0 +1,82 @@
+import {
+  InternalServerErrorException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { OrderListResponse, OrderParsed, ServiceOrder } from '@friocar/shared';
+import { SupabaseService } from '../supabase/supabase.service';
+import { fromDbOrder, fromDbRow, toDbPayload } from './orders.mapper';
+
+export interface ListQuery {
+  search?: string;
+  status?: string;
+  page: number;
+  pageSize: number;
+}
+
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
+  constructor(private readonly supabase: SupabaseService) {}
+
+  async list(q: ListQuery): Promise<OrderListResponse> {
+    const from = (q.page - 1) * q.pageSize;
+    let query = this.supabase.client
+      .from('service_orders')
+      .select('*', { count: 'exact' })
+      .order('number', { ascending: false })
+      .range(from, from + q.pageSize - 1);
+
+    if (q.status === 'aberta' || q.status === 'finalizada') query = query.eq('status', q.status);
+
+    // Remove caracteres que têm significado na sintaxe de filtros do PostgREST (evita injeção de filtro).
+    const s = (q.search ?? '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().slice(0, 60);
+    if (s) {
+      const parts = [`client_name.ilike.%${s}%`, `plate.ilike.%${s}%`, `vehicle.ilike.%${s}%`];
+      if (/^\d{1,9}$/.test(s)) parts.push(`number.eq.${s}`);
+      query = query.or(parts.join(','));
+    }
+
+    const { data, count, error } = await query;
+    if (error) this.fail('listar', error);
+    return {
+      data: (data ?? []).map(fromDbRow),
+      total: count ?? 0,
+      page: q.page,
+      pageSize: q.pageSize,
+    };
+  }
+
+  async get(id: string): Promise<ServiceOrder> {
+    const { data, error } = await this.supabase.client
+      .from('service_orders')
+      .select('*, items:service_order_items(*)')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) this.fail('buscar', error);
+    if (!data) throw new NotFoundException('OS não encontrada');
+    return fromDbOrder(data);
+  }
+
+  async save(id: string | null, input: OrderParsed, userEmail: string): Promise<ServiceOrder> {
+    const { order, items } = toDbPayload(input);
+    const { data, error } = await this.supabase.client.rpc('save_service_order', {
+      p_id: id,
+      p_order: order,
+      p_items: items,
+      p_user: userEmail,
+    });
+    if (error) {
+      if (error.code === 'P0002') throw new NotFoundException('OS não encontrada');
+      this.fail('salvar', error);
+    }
+    return this.get(data as string);
+  }
+
+  private fail(action: string, error: { message: string; code?: string }): never {
+    this.logger.error(`Falha ao ${action} OS: ${error.code ?? ''} ${error.message}`);
+    throw new InternalServerErrorException('Erro ao acessar o banco de dados');
+  }
+}
