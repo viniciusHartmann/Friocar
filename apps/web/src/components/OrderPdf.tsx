@@ -10,7 +10,6 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: BRAND, paddingBottom: 10, marginBottom: 12 },
   logo: { width: 54, height: 54, marginRight: 12 },
   companyBox: { flex: 1 },
-  tag: { fontSize: 8, color: ACCENT, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 1 },
   company: { fontSize: 14, fontFamily: 'Helvetica-Bold', color: BRAND, marginTop: 1 },
   companyLine: { fontSize: 8.5, color: '#4b5563', marginTop: 1 },
   osBox: { alignItems: 'flex-end' },
@@ -49,13 +48,12 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 export function OrderPdf({ order, logoUrl }: { order: ServiceOrder; logoUrl: string }) {
   const address = [order.address, order.addressNumber && `nº ${order.addressNumber}`].filter(Boolean).join(', ');
   return (
-    <Document title={`OS ${order.number} - ${order.clientName}`} author="Friocar">
+    <Document title={`OS ${order.number} - ${order.clientName}`} author="FRIOCAR AR CONDICIONADO AUTOMOTIVO">
       <Page size="A4" style={s.page}>
         <View style={s.header}>
           <Image src={logoUrl} style={s.logo} />
           <View style={s.companyBox}>
-            <Text style={s.tag}>Ar condicionado automotivo</Text>
-            <Text style={s.company}>Ps Peças e Soluções Ar Automotivo</Text>
+            <Text style={s.company}>FRIOCAR AR CONDICIONADO AUTOMOTIVO</Text>
             <Text style={s.companyLine}>CNPJ: 67.633.751/0001-16 · Telefone: (47) 99281-1957</Text>
             <Text style={s.companyLine}>R. México, 852 - Floresta, Joinville - SC, 89211-370</Text>
           </View>
@@ -128,7 +126,7 @@ export function OrderPdf({ order, logoUrl }: { order: ServiceOrder; logoUrl: str
           <Text style={s.sigLine}>Friocar / Responsável</Text>
         </View>
 
-        <Text style={s.footer} fixed>Friocar · Ps Peças e Soluções Ar Automotivo · Obrigado pela preferência!</Text>
+        <Text style={s.footer} fixed>FRIOCAR AR CONDICIONADO AUTOMOTIVO · Obrigado pela preferência!</Text>
       </Page>
     </Document>
   );
