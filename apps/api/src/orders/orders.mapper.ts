@@ -16,6 +16,7 @@ export function toDbPayload(input: OrderParsed) {
       quantity: i.quantity,
       description: i.description,
       unit_price: i.unitPrice,
+      service_id: i.serviceId ?? null,
     })),
   };
 }
@@ -40,6 +41,7 @@ export function fromDbOrder(row: Row): ServiceOrder {
     .map(
       (i): ServiceOrderItem => ({
         id: String(i.id),
+        serviceId: (i.service_id as string | null) ?? null,
         quantity: Number(i.quantity),
         description: String(i.description),
         unitPrice: Number(i.unit_price),

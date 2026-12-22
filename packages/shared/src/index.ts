@@ -42,10 +42,37 @@ export function paymentLabel(o: { paymentMethod?: string | null; installments?: 
     : o.paymentMethod;
 }
 
+/* ---------- Catálogo de serviços ---------- */
+
+/**
+ * Chave de comparação de nomes: ignora maiúsculas, acentos e espaços repetidos.
+ * Mesma regra da função SQL `service_key` (migration 0004).
+ */
+export function serviceKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const serviceInputSchema = z.object({
+  name: z.string().trim().min(2, 'Informe o nome do serviço').max(200),
+});
+export type ServiceInput = z.output<typeof serviceInputSchema>;
+
+export interface Service {
+  id: string;
+  name: string;
+}
+
 export const orderItemSchema = z.object({
   quantity: z.coerce.number().positive('Quantidade deve ser maior que zero').max(9999),
-  description: z.string().trim().min(1, 'Descreva o serviço').max(200),
+  description: z.string().trim().min(1, 'Selecione um serviço da lista').max(200),
   unitPrice: z.coerce.number().min(0, 'Valor inválido').max(9_999_999),
+  /** Serviço do catálogo. Só itens antigos (texto livre) podem vir sem ele, e apenas em OS aberta. */
+  serviceId: z.string().uuid('Selecione um serviço da lista').optional().nullable(),
 });
 export type OrderItemInput = z.infer<typeof orderItemSchema>;
 
@@ -118,6 +145,17 @@ export const orderInputSchema = z
         message: 'Adicione ao menos um serviço para finalizar a OS',
       });
     }
+    if (v.status === 'finalizada') {
+      v.items.forEach((item, i) => {
+        if (!item.serviceId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['items', i, 'description'],
+            message: 'Selecione um serviço da lista',
+          });
+        }
+      });
+    }
   });
 
 /** Tipo do formulário (antes da validação) e do que a API recebe já validado. */
@@ -126,6 +164,7 @@ export type OrderParsed = z.output<typeof orderInputSchema>;
 
 export interface ServiceOrderItem {
   id: string;
+  serviceId: string | null;
   quantity: number;
   description: string;
   unitPrice: number;
@@ -212,6 +251,25 @@ export interface FinanceOrder {
   installments: number | null;
   entryDate: string | null;
   exitDate: string | null;
+  items: FinanceOrderItem[];
+}
+
+export interface FinanceOrderItem {
+  /** Agrupador: id do serviço ou, em item antigo sem vínculo, a chave do texto. */
+  key: string;
+  name: string;
+  quantity: number;
+  total: number;
+}
+
+export interface FinanceServiceSummary {
+  key: string;
+  name: string;
+  total: number;
+  /** Soma das quantidades. */
+  quantity: number;
+  /** Número de OS com o serviço. */
+  count: number;
 }
 
 export interface FinanceMethodSummary {
@@ -226,6 +284,7 @@ export interface FinanceReport {
   total: number;
   count: number;
   byMethod: FinanceMethodSummary[];
+  byService: FinanceServiceSummary[];
   orders: FinanceOrder[];
 }
 

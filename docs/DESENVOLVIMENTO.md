@@ -27,16 +27,18 @@ apps/api/src
   orders/                        controller, service, mapper (camelCase <-> snake_case)
   users/                         criação de usuário com senha temporária, remoção
   finance/                       Relatório financeiro (GET /finance)
+  services/                      Catálogo de serviços (GET/POST /services)
   health/                        /health (consulta o Supabase; usado pelo ping)
   scripts/bootstrap-admin.ts     Dá a claim `staff` a um usuário existente
 apps/web/src
   app/login, trocar-senha        Telas públicas
   app/(app)/                     Área logada: layout (guard + menu), os/, os/nova, os/[id], usuarios/
   components/OrderForm.tsx       Formulário da OS (criar/editar/finalizar/reabrir)
+  components/ServiceSelect.tsx   Pesquisa, seleção e cadastro rápido de serviço
   components/OrderPdf.tsx        Layout do PDF
   components/PdfActions.tsx      Baixar PDF e enviar por WhatsApp
   lib/                           api.ts (fetch + token), auth-context.tsx, firebase.ts, format.ts, viacep.ts
-supabase/migrations/             SQL versionado (rodar na ordem, manualmente no SQL Editor)
+supabase/migrations/             SQL (rodar na ordem, manualmente no SQL Editor; só 0001-0003 são versionados)
 docker-compose.yml               api :3001 + web :3000
 ```
 
@@ -56,6 +58,14 @@ docker-compose.yml               api :3001 + web :3000
 
 `service_orders` (cabeçalho, `number` sequencial por identity, `total` calculado) e `service_order_items` (itens, ordenados por `position`). Quem grava é a função SQL **`save_service_order(p_id, p_order jsonb, p_items jsonb, p_user)`**: cria ou atualiza a OS e **substitui todos os itens** numa única transação, recalculando o `total` no banco.
 
+`services` é o catálogo (`name` e `name_key`, coluna gerada e única). Cada item aponta para ele por `service_id`; `description` continua guardando o nome (é o que o PDF usa). `service_id` nulo só existe em itens antigos, digitados antes do catálogo.
+
+- `service_key(text)` (SQL) e `serviceKey()` (shared) definem quando dois nomes são o mesmo: ignoram maiúsculas, acentos e espaços repetidos. **Mantenha as duas iguais.** `name_key` é gravada: se a função mudar, é preciso recriar a coluna.
+- `find_or_create_service(p_name, p_user)` cadastra ou devolve o equivalente.
+- `save_service_order` grava `service_id`; sem ele, tenta casar pelo nome.
+
+Para vincular itens antigos ou juntar sobras, use o bloco C da migration `0004_services.sql`.
+
 Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment_method`, `installments`…); a API converte para camelCase em `orders.mapper.ts`.
 
 ## Autenticação e autorização
@@ -74,7 +84,8 @@ Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment
 | `GET /orders/:id` | OS com itens |
 | `POST /orders` | Cria |
 | `PUT /orders/:id` | Atualiza / finaliza / reabre |
-| `GET /finance?from=YYYY-MM-DD&to=YYYY-MM-DD` | Relatório financeiro (`to` opcional = só o dia de `from`): total, resumo por forma de pagamento e lista das OS |
+| `GET /finance?from=YYYY-MM-DD&to=YYYY-MM-DD` | Relatório financeiro (`to` opcional = só o dia de `from`): total, resumos por forma de pagamento (`byMethod`) e por serviço (`byService`) e lista das OS |
+| `GET /services` · `POST /services` | Lista o catálogo; cadastra (ou devolve o existente) |
 | `GET /users` · `POST /users` · `DELETE /users/:uid` | Gestão de usuários |
 | `POST /users/me/password-changed` | Limpa `mustChangePassword` |
 | `GET /health` | Público, testa o banco |
@@ -88,6 +99,8 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 | Campos obrigatórios (cliente, veículo, placa, data de saída) e tamanhos máximos | `orderInputSchema` (shared) |
 | Data de saída ≥ data de entrada | `superRefine` do `orderInputSchema` (shared) **+** `min`/`max` nos inputs de data em `OrderForm.tsx` |
 | Finalizar exige ao menos 1 serviço e forma de pagamento | `superRefine` (shared) |
+| Serviço só pode vir do catálogo; texto antigo sem vínculo só se mantém em OS aberta | `superRefine` (shared, ao finalizar) e `OrdersService.assertServicesFromCatalog` (API); tela `ServiceSelect.tsx` |
+| Faturamento por serviço = soma de quantidade × valor dos itens das OS do período | `FinanceService` (`groupItems`, `summarizeServices`) |
 | Parcelas obrigatórias no cartão de crédito (1–12; o `check` da coluna está na migration 0003) | `CREDIT_CARD`, `MAX_INSTALLMENTS`, `superRefine` (shared); a API zera `installments` se a forma não for cartão (`orders.mapper.ts`); campo em `OrderForm.tsx`; texto "Cartão de crédito (3x)" em `paymentLabel()` (shared) |
 | Formas de pagamento | `PAYMENT_METHODS` (shared) |
 | **OS finalizada não pode ser alterada** (só reaberta) | API: `OrdersService.save` (409); front: `locked` em `OrderForm.tsx` (fieldset desabilitado) |
@@ -104,7 +117,7 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 
 Exemplo real: *parcelas* (`installments`).
 
-1. **Migration** nova em `supabase/migrations/000N_*.sql`: `alter table … add column …` **e** recriar `save_service_order` incluindo o campo no `insert` e no `update`. Rodar no SQL Editor (ordem numérica).
+1. **Migration** nova em `supabase/migrations/000N_*.sql` (ignorada pelo git: guarde e compartilhe o arquivo fora do repositório): `alter table … add column …` **e** recriar `save_service_order` incluindo o campo no `insert` e no `update`. Rodar no SQL Editor (ordem numérica).
 2. **Shared:** campo em `orderInputSchema`, em `ServiceOrder` (tipo) e regras extras no `superRefine`. `npm run build:shared`.
 3. **API:** o mapper converte camelCase↔snake_case automaticamente; só mexa nele se houver regra (ex.: zerar o campo). A rota não muda.
 4. **Front:** adicionar o nome em `TEXT_FIELDS` e o input em `OrderForm.tsx`; exibir em `OrderPdf.tsx` e/ou na lista (`os/page.tsx`) se fizer sentido.
@@ -131,5 +144,6 @@ Exemplo real: *parcelas* (`installments`).
 3. Data de saída anterior à entrada → bloqueada.
 4. Finalizar → campos travados; **Reabrir OS** → editável; PUT direto em finalizada → 409.
 5. PDF: cabeçalho, itens, total, pagamento, nome do arquivo.
+8. Serviços: cadastrar `carga de gas` existindo *Carga de Gás* não duplica; a soma da aba **Por serviço** é igual ao total do período.
 6. Sem token / sem claim `staff` → 401/403; excesso de requisições → 429.
 7. Celular (375 px) e desktop sem quebras de layout.

@@ -2,9 +2,12 @@ import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common
 import {
   FinanceMethodSummary,
   FinanceOrder,
+  FinanceOrderItem,
   FinanceQuery,
   FinanceReport,
+  FinanceServiceSummary,
   NO_PAYMENT_METHOD,
+  serviceKey,
 } from '@friocar/shared';
 import { SupabaseService } from '../supabase/supabase.service';
 
@@ -13,6 +16,50 @@ const MAX_PAGES = 20; // trava de segurança (20 mil OS por consulta)
 
 type Row = Record<string, unknown>;
 
+interface ItemRow {
+  service_id: string | null;
+  description: string;
+  quantity: number | string;
+  unit_price: number | string;
+  service: { name: string } | null;
+}
+
+/** Junta os itens de uma OS por serviço (o mesmo serviço pode aparecer em mais de uma linha). */
+function groupItems(items: ItemRow[]): FinanceOrderItem[] {
+  const acc = new Map<string, { name: string; quantity: number; cents: number }>();
+  for (const i of items) {
+    const key = i.service_id ?? `texto:${serviceKey(i.description)}`;
+    const cur = acc.get(key) ?? {
+      name: i.service?.name ?? `${i.description} (sem vínculo)`,
+      quantity: 0,
+      cents: 0,
+    };
+    cur.quantity += Number(i.quantity);
+    cur.cents += Math.round(Number(i.quantity) * Number(i.unit_price) * 100);
+    acc.set(key, cur);
+  }
+  return [...acc.entries()].map(([key, v]) => ({ key, name: v.name, quantity: v.quantity, total: v.cents / 100 }));
+}
+
+function summarizeServices(orders: FinanceOrder[]): FinanceServiceSummary[] {
+  const acc = new Map<string, { name: string; quantity: number; cents: number; count: number }>();
+  for (const item of orders.flatMap((o) => o.items)) {
+    const cur = acc.get(item.key) ?? { name: item.name, quantity: 0, cents: 0, count: 0 };
+    cur.quantity += item.quantity;
+    cur.cents += Math.round(item.total * 100);
+    cur.count += 1;
+    acc.set(item.key, cur);
+  }
+  return [...acc.entries()]
+    .map(([key, v]) => ({
+      key,
+      name: v.name,
+      total: v.cents / 100,
+      quantity: Math.round(v.quantity * 100) / 100,
+      count: v.count,
+    }))
+    .sort((a, b) => b.total - a.total);
+}
 @Injectable()
 export class FinanceService {
   private readonly logger = new Logger(FinanceService.name);
@@ -31,7 +78,10 @@ export class FinanceService {
     for (let page = 0; page < MAX_PAGES; page++) {
       const { data, error } = await this.supabase.client
         .from('service_orders')
-        .select('id, number, client_name, vehicle, plate, total, payment_method, installments, entry_date, exit_date')
+        .select(
+          'id, number, client_name, vehicle, plate, total, payment_method, installments, entry_date, exit_date, ' +
+            'items:service_order_items(service_id, description, quantity, unit_price, service:services(name))',
+        )
         .eq('status', 'finalizada')
         .gte('exit_date', from)
         .lte('exit_date', to)
@@ -42,7 +92,7 @@ export class FinanceService {
         this.logger.error(`Falha ao gerar financeiro: ${error.code ?? ''} ${error.message}`);
         throw new InternalServerErrorException('Erro ao acessar o banco de dados');
       }
-      rows.push(...((data as Row[]) ?? []));
+      rows.push(...((data as unknown as Row[]) ?? []));
       if (!data || data.length < PAGE) break;
     }
 
@@ -57,6 +107,7 @@ export class FinanceService {
       installments: r.installments == null ? null : Number(r.installments),
       entryDate: (r.entry_date as string | null) ?? null,
       exitDate: (r.exit_date as string | null) ?? null,
+      items: groupItems((r.items as ItemRow[]) ?? []),
     }));
 
     // Somas em centavos para não acumular erro de ponto flutuante.
@@ -74,6 +125,8 @@ export class FinanceService {
       .map(([method, v]) => ({ method, total: v.cents / 100, count: v.count }))
       .sort((a, b) => b.total - a.total);
 
-    return { from, to, total: totalCents / 100, count: orders.length, byMethod, orders };
+const byService = summarizeServices(orders);
+
+    return { from, to, total: totalCents / 100, count: orders.length, byMethod, byService, orders };
   }
 }

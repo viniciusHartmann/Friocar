@@ -1,11 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
   InternalServerErrorException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderListResponse, OrderParsed, ServiceOrder } from '@friocar/shared';
+import { OrderListResponse, OrderParsed, ServiceOrder, serviceKey } from '@friocar/shared';
 import { SupabaseService } from '../supabase/supabase.service';
 import { fromDbOrder, fromDbRow, toDbPayload } from './orders.mapper';
 
@@ -62,13 +63,12 @@ export class OrdersService {
   }
 
   async save(id: string | null, input: OrderParsed, userEmail: string): Promise<ServiceOrder> {
+    const current = id ? await this.get(id) : null;
     // OS finalizada é somente leitura: só pode ser reaberta (status 'aberta').
-    if (id && input.status === 'finalizada') {
-      const current = await this.get(id);
-      if (current.status === 'finalizada') {
-        throw new ConflictException('OS finalizada não pode ser alterada. Reabra a OS para editar.');
-      }
+    if (current?.status === 'finalizada' && input.status === 'finalizada') {
+      throw new ConflictException('OS finalizada não pode ser alterada. Reabra a OS para editar.');
     }
+    this.assertServicesFromCatalog(input, current);
     const { order, items } = toDbPayload(input);
     const { data, error } = await this.supabase.client.rpc('save_service_order', {
       p_id: id,
@@ -81,6 +81,21 @@ export class OrdersService {
       this.fail('salvar', error);
     }
     return this.get(data as string);
+  }
+
+  /**
+   * Todo item precisa ser um serviço do catálogo. Exceção: texto livre antigo que já estava
+   * sem vínculo nesta OS (permite reabrir/salvar como aberta sem perder o item).
+   */
+  private assertServicesFromCatalog(input: OrderParsed, current: ServiceOrder | null) {
+    const legacy = new Set(
+      (current?.items ?? []).filter((i) => !i.serviceId).map((i) => serviceKey(i.description)),
+    );
+    const invalid = input.items.findIndex((i) => !i.serviceId && !legacy.has(serviceKey(i.description)));
+    if (invalid >= 0) {
+      const message = 'Selecione um serviço da lista';
+      throw new BadRequestException({ message, issues: [{ path: `items.${invalid}.description`, message }] });
+    }
   }
 
   private fail(action: string, error: { message: string; code?: string }): never {

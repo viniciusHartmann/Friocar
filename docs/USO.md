@@ -24,11 +24,20 @@ Menu **Nova OS**. Campos com `*` são obrigatórios: **nome do cliente, veículo
 | Endereço | Digite o **CEP** (8 dígitos) e o endereço é preenchido sozinho. Ou digite o **nome da rua** (com cidade e UF preenchidos) e clique em **Buscar**; se houver vários resultados, escolha um. Depois informe o número. |
 | Veículo | Placa é convertida para maiúsculas. |
 | Dados da ordem | **Data de saída não pode ser anterior à entrada.** Forma de pagamento: se for **Cartão de crédito**, aparece o campo **Parcelas** (obrigatório, de 1x a 12x). |
-| Serviços | Use **Adicionar serviço** quantas vezes precisar (quantidade, descrição, valor). O **total** é calculado sozinho. |
+| Serviços | Use **Adicionar serviço** quantas vezes precisar (quantidade, serviço, valor). O serviço é **escolhido de uma lista** (veja abaixo). O **total** é calculado sozinho. |
 
 Botões no fim da tela:
 - **Salvar como aberta** — guarda e deixa a OS em andamento.
 - **Finalizar OS** — guarda e fecha a OS (exige ao menos um serviço e a **forma de pagamento**).
+
+## Escolher ou cadastrar um serviço
+1. Clique no campo **Serviço** e digite parte do nome. A pesquisa não diferencia maiúsculas nem acentos (`gas` encontra *Carga de Gás*).
+2. Clique no serviço (ou use as setas e **Enter**).
+3. Se ele não existir, clique em **+ Cadastrar serviço "…"** e confirme em **Sim, cadastrar**: ele é salvo e já fica selecionado. **Cancelar** (ou **Esc**) volta ao campo sem salvar nada. Nas próximas OS aparece na lista.
+
+Não dá para salvar texto livre: o que não for selecionado é descartado ao sair do campo. O mesmo nome com outra grafia de acento ou maiúscula (*Carga de gas* e *Carga de Gás*) é um serviço só. Ainda não há tela para renomear ou excluir serviços; confira o nome antes de cadastrar.
+
+**OS antigas:** um serviço digitado antes da lista, sem correspondente, aparece com o aviso *Texto antigo*. A OS pode ser salva como aberta assim, mas para **finalizar** é preciso escolher um serviço da lista.
 
 ## Abrir, editar e finalizar uma OS
 - OS **aberta**: pode ser editada livremente. Salve com **Salvar como aberta** ou feche com **Finalizar OS**.
@@ -44,13 +53,15 @@ No topo da OS:
 Salve a OS antes de enviar: o PDF usa os dados já salvos.
 
 ## Controle financeiro
-Menu **Financeiro**: soma das OS **finalizadas** e gráfico por forma de pagamento.
+Menu **Financeiro**: soma das OS **finalizadas**, em duas abas: **Por forma de pagamento** e **Por serviço**. O período vale para as duas.
 - **Regra do período:** conta a **data de saída** da OS (dia em que o pagamento foi recebido). Só entram OS finalizadas.
 - **Data inicial** é obrigatória e vem preenchida com **hoje**. A **data final** é opcional: vazia, mostra só o dia da data inicial; preenchida, mostra o período inteiro. O botão **Hoje** volta ao padrão.
 - O **total** do período fica em destaque no topo.
-- **Gráfico (rosca):** passe o mouse para ver valor e quantidade. **Clique numa fatia** (ou na forma de pagamento da lista ao lado) para filtrar: o total e a tabela passam a mostrar só aquela forma. Clique de novo, ou em **Limpar filtro**, para voltar a todas.
+- **Aba Por forma de pagamento, gráfico (rosca):** passe o mouse para ver valor e quantidade. **Clique numa fatia** (ou na forma de pagamento da lista ao lado) para filtrar: o total e a tabela passam a mostrar só aquela forma. Clique de novo, ou em **Limpar filtro**, para voltar a todas.
 - **Tabela:** cliente, veículo, placa, valor pago, forma de pagamento (com parcelas no cartão de crédito), entrada e saída. Clique numa linha para abrir a OS.
 - OS finalizadas sem forma de pagamento aparecem como **Não informada**.
+- **Aba Por serviço:** gráfico de barras (5 serviços por vez; role o gráfico para ver os demais) e lista do maior para o menor valor, com número de OS, quantidade, valor médio por unidade e participação no total. **Clique numa barra ou num serviço** (ex.: *Carga de Gás*) para ver quanto ele rendeu no período: o total e a tabela passam a mostrar o **valor daquele serviço** em cada OS, não o total da OS.
+- Serviços antigos ainda não ligados à lista aparecem como **(sem vínculo)**.
 
 ## Usuários
 Menu **Usuários** (todos os usuários são administradores).

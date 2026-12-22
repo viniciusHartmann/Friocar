@@ -10,6 +10,8 @@ import { FinanceService } from './finance/finance.service';
 import { HealthController } from './health/health.controller';
 import { OrdersController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
+import { ServicesController } from './services/services.controller';
+import { ServicesService } from './services/services.service';
 import { SupabaseService } from './supabase/supabase.service';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
@@ -25,13 +27,14 @@ import { UsersService } from './users/users.service';
       ],
     }),
   ],
-  controllers: [HealthController, OrdersController, FinanceController, UsersController],
+  controllers: [HealthController, OrdersController, FinanceController, ServicesController, UsersController],
   providers: [
     FirebaseService,
     SupabaseService,
     OrdersService,
     FinanceService,
     UsersService,
+    ServicesService,
     // Ordem importa: primeiro rate limit, depois autenticação.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: FirebaseAuthGuard },

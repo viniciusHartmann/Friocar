@@ -7,11 +7,13 @@ import {
   orderInputSchema,
   PAYMENT_METHODS,
   type OrderStatus,
+  type Service,
   type ServiceOrder,
 } from '@friocar/shared';
 import { CarFront, ClipboardList, MapPin, Plus, Search, Save, Trash2, User, Wrench, CheckCircle2, RotateCcw, Lock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ServiceSelect } from '@/components/ServiceSelect';
 import { api, ApiError } from '@/lib/api';
 import { brl, todayISO } from '@/lib/format';
 import { formatCep, lookupCep, onlyDigits, searchStreet, type Address } from '@/lib/viacep';
@@ -24,12 +26,7 @@ const TEXT_FIELDS = [
 ] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 
-interface ItemState { quantity: string; description: string; unitPrice: string }
-
-const SERVICE_SUGGESTIONS = [
-  'Compressor', 'Unidade condensadora', 'Limpeza de sistema', 'Óleo', 'Carga de gás',
-  'Filtro secador', 'Higienização', 'Troca de filtro de cabine', 'Mão de obra',
-];
+interface ItemState { quantity: string; serviceId: string; description: string; unitPrice: string }
 
 function maskCpf(raw: string) {
   const d = onlyDigits(raw).slice(0, 11);
@@ -58,8 +55,8 @@ function fromOrder(o?: ServiceOrder) {
     values.state = 'SC';
   }
   const items: ItemState[] = o?.items.length
-    ? o.items.map((i) => ({ quantity: String(i.quantity), description: i.description, unitPrice: String(i.unitPrice) }))
-    : [{ quantity: '1', description: '', unitPrice: '' }];
+    ? o.items.map((i) => ({ quantity: String(i.quantity), serviceId: i.serviceId ?? '', description: i.description, unitPrice: String(i.unitPrice) }))
+    : [{ quantity: '1', serviceId: '', description: '', unitPrice: '' }];
   return { values, items };
 }
 
@@ -77,6 +74,23 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
   const [addrMsg, setAddrMsg] = useState('');
   const [addrBusy, setAddrBusy] = useState(false);
   const [candidates, setCandidates] = useState<Address[]>([]);
+
+  const [services, setServices] = useState<Service[]>([]);
+  const [servicesError, setServicesError] = useState('');
+
+  useEffect(() => {
+    api<Service[]>('/services')
+      .then(setServices)
+      .catch((e: Error) => setServicesError(`Não foi possível carregar os serviços: ${e.message}`));
+  }, []);
+
+  async function createService(name: string) {
+    const created = await api<Service>('/services', { method: 'POST', body: JSON.stringify({ name }) });
+    setServices((s) =>
+      [...s.filter((x) => x.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    );
+    return created;
+  }
 
   const total = calcTotal(items.map((i) => ({ quantity: num(i.quantity) || 0, unitPrice: num(i.unitPrice) || 0 })));
 
@@ -143,7 +157,12 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     const payload = {
       ...values,
       status: nextStatus,
-      items: cleanItems.map((i) => ({ quantity: num(i.quantity), description: i.description, unitPrice: num(i.unitPrice || '0') })),
+      items: cleanItems.map((i) => ({
+        quantity: num(i.quantity),
+        serviceId: i.serviceId || null,
+        description: i.description,
+        unitPrice: num(i.unitPrice || '0'),
+      })),
     };
 
     const parsed = orderInputSchema.safeParse(payload);
@@ -299,9 +318,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
 
       <section className="card">
         <h2 className="section-title"><Wrench size={16} /> Serviços executados</h2>
-        <datalist id="service-suggestions">
-          {SERVICE_SUGGESTIONS.map((s) => <option key={s} value={s} />)}
-        </datalist>
+        {servicesError && <p role="alert" className="mb-2 text-xs text-red-600">{servicesError}</p>}
 
         <div className="space-y-3">
           {items.map((it, idx) => {
@@ -314,9 +331,10 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
                     value={it.quantity} onChange={(e) => setItem(idx, { quantity: e.target.value })} />
                 </div>
                 <div className="col-span-9 sm:col-span-5">
-                  <label className="label">Serviço</label>
-                  <input list="service-suggestions" className={`input ${errors[`items.${idx}.description`] ? 'input-error' : ''}`}
-                    value={it.description} onChange={(e) => setItem(idx, { description: e.target.value })} />
+                  <ServiceSelect services={services} value={it.serviceId} text={it.description} readOnly={locked}
+                    error={errors[`items.${idx}.description`] ?? errors[`items.${idx}.serviceId`]}
+                    onSelect={(s) => setItem(idx, { serviceId: s.id, description: s.name })}
+                    onCreate={createService} />
                 </div>
                 <div className="col-span-5 sm:col-span-2">
                   <label className="label">Valor (R$)</label>
@@ -341,7 +359,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <button type="button" className="btn-secondary"
-            onClick={() => setItems((s) => [...s, { quantity: '1', description: '', unitPrice: '' }])}>
+            onClick={() => setItems((s) => [...s, { quantity: '1', serviceId: '', description: '', unitPrice: '' }])}>
             <Plus size={16} /> Adicionar serviço
           </button>
           <div className="text-right">
