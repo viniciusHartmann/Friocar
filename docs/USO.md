@@ -52,6 +52,8 @@ No topo da OS:
 
 Salve a OS antes de enviar: o PDF usa os dados já salvos.
 
+O PDF já sai com a assinatura do responsável. Se aparecer o aviso *PDF gerado sem a assinatura*, tente de novo ou avise o administrador técnico.
+
 ## Controle financeiro
 Menu **Financeiro**: soma das OS **finalizadas**, em duas abas: **Por forma de pagamento** e **Por serviço**. O período vale para as duas.
 - **Regra do período:** conta a **data de saída** da OS (dia em que o pagamento foi recebido). Só entram OS finalizadas.

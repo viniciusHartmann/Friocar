@@ -1,4 +1,4 @@
-﻿import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { paymentLabel, type ServiceOrder } from '@friocar/shared';
 import { brl, dateBR } from '@/lib/format';
 
@@ -31,8 +31,11 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 8 },
   totalLabel: { fontFamily: 'Helvetica-Bold', fontSize: 10, marginRight: 10, color: '#374151' },
   totalValue: { fontFamily: 'Helvetica-Bold', fontSize: 16, color: BRAND },
-  signatures: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 46 },
-  sigLine: { width: '44%', borderTopWidth: 1, borderTopColor: '#6b7280', paddingTop: 3, textAlign: 'center', fontSize: 8.5, color: '#4b5563' },
+  signatures: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 18 },
+  sigBox: { width: '44%' },
+  // Proporção do arquivo (563x283): não distorce a assinatura.
+  signature: { width: 111.4, height: 56, alignSelf: 'center', marginBottom: 1 },
+  sigLine: { borderTopWidth: 1, borderTopColor: '#6b7280', paddingTop: 3, textAlign: 'center', fontSize: 8.5, color: '#4b5563' },
   footer: { position: 'absolute', bottom: 18, left: 32, right: 32, textAlign: 'center', fontSize: 7.5, color: '#9ca3af' },
 });
 
@@ -45,7 +48,7 @@ function Field({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-export function OrderPdf({ order, logoUrl }: { order: ServiceOrder; logoUrl: string }) {
+export function OrderPdf({ order, logoUrl, signatureUrl }: { order: ServiceOrder; logoUrl: string; signatureUrl?: string | null }) {
   const address = [order.address, order.addressNumber && `nº ${order.addressNumber}`].filter(Boolean).join(', ');
   return (
     <Document title={`OS ${order.number} - ${order.clientName}`} author="FRIOCAR AR CONDICIONADO AUTOMOTIVO">
@@ -122,8 +125,13 @@ export function OrderPdf({ order, logoUrl }: { order: ServiceOrder; logoUrl: str
         </View>
 
         <View style={s.signatures} wrap={false}>
-          <Text style={s.sigLine}>Assinatura do cliente</Text>
-          <Text style={s.sigLine}>Friocar / Responsável</Text>
+          <View style={s.sigBox}>
+            <Text style={s.sigLine}>Assinatura do cliente</Text>
+          </View>
+          <View style={s.sigBox}>
+            {signatureUrl ? <Image src={signatureUrl} style={s.signature} /> : null}
+            <Text style={s.sigLine}>Friocar / Responsável</Text>
+          </View>
         </View>
 
         <Text style={s.footer} fixed>FRIOCAR AR CONDICIONADO AUTOMOTIVO · Obrigado pela preferência!</Text>

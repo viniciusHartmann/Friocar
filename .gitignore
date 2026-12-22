@@ -15,3 +15,6 @@ serviceAccount*.json
 
 # Migrations SQL novas nao vao para o repositorio (0001 a 0003 ja eram versionadas)
 supabase/migrations/*.sql
+
+# Assinatura do responsavel: vai para o bucket privado do Supabase, nunca para o git
+/private/

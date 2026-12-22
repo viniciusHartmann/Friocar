@@ -88,6 +88,7 @@ Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment
 | `GET /services` · `POST /services` | Lista o catálogo; cadastra (ou devolve o existente) |
 | `GET /users` · `POST /users` · `DELETE /users/:uid` | Gestão de usuários |
 | `POST /users/me/password-changed` | Limpa `mustChangePassword` |
+| `GET /signature` | Assinatura do PDF (`{ dataUrl }`); 404 se não estiver no bucket |
 | `GET /health` | Público, testa o banco |
 
 ## Regras de negócio — onde mudar cada uma
@@ -109,6 +110,7 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 | Nome do PDF `Cliente - Veículo - PLACA.pdf` | `pdfFileName` (shared) |
 | Máscara de CPF/CNPJ, CEP | `maskCpf`/`maskCnpj` em `OrderForm.tsx`; `viacep.ts` |
 | Layout e dados da empresa no PDF | `OrderPdf.tsx` |
+| Assinatura do responsável no PDF | Arquivo `assinatura.png` no bucket **privado** `private` do Supabase Storage (PNG transparente, 563×283; ao trocar, ajuste a proporção em `signature` no `OrderPdf.tsx`). Entregue só a usuários logados por `GET /signature`; nunca coloque no git nem em `public/` |
 | Mensagem do WhatsApp | `message` em `PdfActions.tsx` |
 | Cores/tema | `globals.css` (`--color-brand-*`, utilitários `btn`, `card`, `input`…) |
 | Quem acessa | claim `staff` (`auth.guard.ts`, `bootstrap-admin.ts`) |

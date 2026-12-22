@@ -64,7 +64,8 @@ Os nomes abaixo seguem a interface em português do console; se algum rótulo es
 ### 2. Supabase (banco)
 1. https://supabase.com → **New project** (região South America / São Paulo; guarde a senha do banco).
 2. **SQL Editor → New query** → cole e rode, em ordem, os arquivos de `supabase/migrations` (`0001` a `0004`). Do `0001` ao `0003` estão no repositório; o `0004_services.sql` em diante **não é versionado**: peça o arquivo a quem mantém o sistema. No `0004`, o bloco C (vincular OS antigas) é rodado um comando por vez.
-3. **Project settings → API** → copie **Project URL** e a chave **service_role** para `apps/api/.env`. A `service_role` é secreta: só no servidor.
+3. **Storage → New bucket** → nome `private`, **Public bucket desligado** → envie o arquivo `assinatura.png` para a raiz do bucket (assinatura do PDF; o arquivo não está no repositório).
+4. **Project settings → API** → copie **Project URL** e a chave **service_role** para `apps/api/.env`. A `service_role` é secreta: só no servidor.
 
 ### 3. API no Render (Docker)
 1. https://render.com → **New → Web Service** → conecte o repositório do GitHub.
