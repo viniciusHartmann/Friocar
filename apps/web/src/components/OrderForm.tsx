@@ -1,11 +1,13 @@
 'use client';
 
 import {
-  calcTotal,
+  calcOrderTotals,
   CREDIT_CARD,
+  formatPercent,
   MAX_INSTALLMENTS,
   orderInputSchema,
   PAYMENT_METHODS,
+  type DiscountType,
   type OrderStatus,
   type Service,
   type ServiceOrder,
@@ -57,7 +59,11 @@ function fromOrder(o?: ServiceOrder) {
   const items: ItemState[] = o?.items.length
     ? o.items.map((i) => ({ quantity: String(i.quantity), serviceId: i.serviceId ?? '', description: i.description, unitPrice: String(i.unitPrice) }))
     : [{ quantity: '1', serviceId: '', description: '', unitPrice: '' }];
-  return { values, items };
+  const discount = {
+    type: (o?.discountType ?? 'valor') as DiscountType,
+    value: o?.discountValue ? String(o.discountValue).replace('.', ',') : '',
+  };
+  return { values, items, discount };
 }
 
 export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSaved?: (o: ServiceOrder) => void }) {
@@ -65,6 +71,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
   const init = fromOrder(initial);
   const [values, setValues] = useState(init.values);
   const [items, setItems] = useState<ItemState[]>(init.items);
+  const [discount, setDiscount] = useState(init.discount);
   const [status, setStatus] = useState<OrderStatus>(initial?.status ?? 'aberta');
   const locked = status === 'finalizada';
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -92,7 +99,16 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     return created;
   }
 
-  const total = calcTotal(items.map((i) => ({ quantity: num(i.quantity) || 0, unitPrice: num(i.unitPrice) || 0 })));
+  const amounts = items.map((i) => ({ quantity: num(i.quantity) || 0, unitPrice: num(i.unitPrice) || 0 }));
+  const discountValue = num(discount.value) || 0;
+  const gross = calcOrderTotals(amounts).subtotal;
+  // Desconto fora do limite não é aplicado na prévia; a mensagem de erro aparece no campo.
+  const discountProblem = discountValue < 0 ? 'Desconto inválido'
+    : discount.type === 'percentual' && discountValue > 100 ? 'O desconto não pode passar de 100%'
+    : discount.type === 'valor' && discountValue > gross ? 'O desconto não pode ser maior que o total'
+    : '';
+  const totals = calcOrderTotals(amounts, discount.type, discountProblem ? 0 : discountValue);
+  const discountError = errors.discountValue ?? discountProblem;
 
   const set = (f: TextField, v: string) => setValues((s) => ({ ...s, [f]: v }));
   const setItem = (idx: number, patch: Partial<ItemState>) =>
@@ -157,6 +173,8 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     const payload = {
       ...values,
       status: nextStatus,
+      discountType: discount.value.trim() ? discount.type : null,
+      discountValue: discount.value.trim() ? num(discount.value) : null,
       items: cleanItems.map((i) => ({
         quantity: num(i.quantity),
         serviceId: i.serviceId || null,
@@ -309,7 +327,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
             </div>
           )}
           <div className="sm:col-span-3">
-            <label className="label" htmlFor="diagnosis">Diagnóstico do veículo</label>
+            <label className="label" htmlFor="diagnosis">Diagnóstico/Observação do veículo</label>
             <textarea id="diagnosis" rows={3} className="input" value={values.diagnosis}
               onChange={(e) => set('diagnosis', e.target.value)} />
           </div>
@@ -322,7 +340,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
 
         <div className="space-y-3">
           {items.map((it, idx) => {
-            const line = (num(it.quantity) || 0) * (num(it.unitPrice) || 0);
+            const line = totals.lines[idx];
             return (
               <div key={idx} className="grid grid-cols-12 items-end gap-2 rounded-lg border border-slate-200 p-3">
                 <div className="col-span-3 sm:col-span-2">
@@ -342,7 +360,13 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
                     value={it.unitPrice} onChange={(e) => setItem(idx, { unitPrice: e.target.value })} />
                 </div>
                 <div className="col-span-5 pb-2 text-right text-sm font-semibold text-slate-700 sm:col-span-2">
-                  {brl(line)}
+                  {line.discount > 0 ? (
+                    <>
+                      <span className="block text-xs font-normal text-slate-400 line-through">{brl(line.gross)}</span>
+                      <span className="block">{brl(line.net)}</span>
+                      <span className="block text-xs font-normal text-emerald-700">− {brl(line.discount)}</span>
+                    </>
+                  ) : brl(line.gross)}
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <button type="button" aria-label="Remover serviço" className="btn-danger w-full px-2"
@@ -357,14 +381,52 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
         </div>
         {errors.items && <p className="mt-2 text-xs text-red-600">{errors.items}</p>}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" className="btn-secondary"
-            onClick={() => setItems((s) => [...s, { quantity: '1', serviceId: '', description: '', unitPrice: '' }])}>
-            <Plus size={16} /> Adicionar serviço
-          </button>
+        <button type="button" className="btn-secondary mt-3"
+          onClick={() => setItems((s) => [...s, { quantity: '1', serviceId: '', description: '', unitPrice: '' }])}>
+          <Plus size={16} /> Adicionar serviço
+        </button>
+
+        <div className="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <label className="label" htmlFor="discountValue">Desconto <span className="font-normal text-slate-400">(opcional)</span></label>
+            <div className="flex gap-2">
+              <div role="group" aria-label="Tipo de desconto" className="inline-flex shrink-0 gap-1 rounded-lg bg-slate-100 p-1">
+                {([['valor', 'R$', 'Desconto em reais'], ['percentual', '%', 'Desconto em porcentagem']] as const).map(([type, text, title]) => (
+                  <button key={type} type="button" title={title} aria-pressed={discount.type === type}
+                    className={`rounded-md px-3 text-sm font-semibold ${discount.type === type ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`}
+                    // Trocar o tipo limpa o campo: 900 reais não pode virar 900%.
+                    onClick={() => { if (discount.type !== type) setDiscount({ type, value: '' }); }}>
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <input id="discountValue" inputMode="decimal" placeholder={discount.type === 'valor' ? '0,00' : '0'}
+                className={`input sm:w-40 ${discountError ? 'input-error' : ''}`}
+                value={discount.value}
+                onChange={(e) => {
+                  setDiscount((d) => ({ ...d, value: e.target.value }));
+                  setErrors(({ discountValue: _, ...rest }) => rest);
+                }} />
+            </div>
+            {discountError && <p className="mt-1 text-xs text-red-600">{discountError}</p>}
+            {totals.discount > 0 && (
+              <p className="mt-2 text-xs font-semibold text-emerald-700" aria-live="polite">
+                Desconto de {formatPercent(totals.percent)} aplicado em cima de {brl(totals.subtotal)}
+              </p>
+            )}
+          </div>
+
           <div className="text-right">
-            <div className="text-xs font-semibold text-slate-500 uppercase">Total</div>
-            <div className="text-2xl font-extrabold text-brand-700">{brl(total)}</div>
+            {totals.discount > 0 && (
+              <div className="mb-1 text-sm text-slate-600">
+                <div>Total: {brl(totals.subtotal)}</div>
+                <div className="text-emerald-700">
+                  Desconto{discount.type === 'percentual' && ` ${formatPercent(discountValue)}`}: − {brl(totals.discount)}
+                </div>
+              </div>
+            )}
+            <div className="text-xs font-semibold text-slate-500 uppercase">{totals.discount > 0 ? 'Valor a pagar' : 'Total'}</div>
+            <div className="text-2xl font-extrabold text-brand-700">{brl(totals.total)}</div>
           </div>
         </div>
       </section>

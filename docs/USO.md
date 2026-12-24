@@ -26,6 +26,13 @@ Menu **Nova OS**. Campos com `*` são obrigatórios: **nome do cliente, veículo
 | Dados da ordem | **Data de saída não pode ser anterior à entrada.** Forma de pagamento: se for **Cartão de crédito**, aparece o campo **Parcelas** (obrigatório, de 1x a 12x). |
 | Serviços | Use **Adicionar serviço** quantas vezes precisar (quantidade, serviço, valor). O serviço é **escolhido de uma lista** (veja abaixo). O **total** é calculado sozinho. |
 
+### Desconto (opcional)
+Fica abaixo dos serviços. Escolha **R$** ou **%** e digite o valor (trocar entre R$ e % limpa o campo).
+- A tela mostra o aviso *Desconto de x% aplicado em cima de R$ y*, e cada serviço passa a mostrar o valor original riscado e o valor com desconto. O desconto é dividido proporcionalmente entre os serviços.
+- O campo **Valor** de cada serviço continua com o que você digitou: apague o desconto e os valores voltam ao normal.
+- No **PDF** do cliente aparecem **Total**, **Desconto** (em R$ ou em %, conforme você escolheu) e **Valor a pagar**; os serviços saem com o valor original.
+- A lista de OS, o financeiro e a mensagem do WhatsApp usam o **valor a pagar**.
+
 Botões no fim da tela:
 - **Salvar como aberta** — guarda e deixa a OS em andamento.
 - **Finalizar OS** — guarda e fecha a OS (exige ao menos um serviço e a **forma de pagamento**).

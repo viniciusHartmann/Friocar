@@ -10,6 +10,8 @@ export function toDbPayload(input: OrderParsed) {
   for (const [k, v] of Object.entries(fields)) order[toSnake(k)] = v ?? null;
   // Parcelas só existem para cartão de crédito.
   if (input.paymentMethod !== CREDIT_CARD) order.installments = null;
+  // Desconto vazio ou zero = sem desconto.
+  if (!input.discountType || !input.discountValue) order.discount_type = order.discount_value = null;
   return {
     order,
     items: items.map((i) => ({
@@ -31,6 +33,8 @@ export function fromDbRow(row: Row): ServiceOrderSummary {
   }
   out.total = Number(row.total);
   out.number = Number(row.number);
+  out.discountValue = row.discount_value == null ? null : Number(row.discount_value);
+  out.discountAmount = Number(row.discount_amount ?? 0);
   return out as unknown as ServiceOrderSummary;
 }
 

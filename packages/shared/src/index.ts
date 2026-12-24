@@ -67,6 +67,11 @@ export interface Service {
   name: string;
 }
 
+/* ---------- Desconto ---------- */
+
+export const DISCOUNT_TYPES = ['valor', 'percentual'] as const;
+export type DiscountType = (typeof DISCOUNT_TYPES)[number];
+
 export const orderItemSchema = z.object({
   quantity: z.coerce.number().positive('Quantidade deve ser maior que zero').max(9999),
   description: z.string().trim().min(1, 'Selecione um serviço da lista').max(200),
@@ -113,6 +118,17 @@ export const orderInputSchema = z
       (v) => (v === '' || v === null ? undefined : v),
       z.coerce.number().int('Parcelas inválidas').min(1, 'Parcelas inválidas').max(MAX_INSTALLMENTS, 'Parcelas inválidas').optional(),
     ),
+    /** Desconto opcional: em R$ ('valor') ou em % ('percentual'). Vazio ou zero = sem desconto. */
+    discountType: z.enum(DISCOUNT_TYPES).optional().nullable(),
+    discountValue: z.preprocess(
+      (v) => (v === '' || v === null ? undefined : v),
+      z.coerce
+        .number({ invalid_type_error: 'Desconto inválido' })
+        .min(0, 'Desconto inválido')
+        .max(9_999_999, 'Desconto inválido')
+        .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'Use no máximo 2 casas decimais')
+        .optional(),
+    ),
     status: z.enum(ORDER_STATUS).default('aberta'),
     items: z.array(orderItemSchema).max(100).default([]),
   })
@@ -123,6 +139,16 @@ export const orderInputSchema = z
         path: ['exitDate'],
         message: 'A data de saída não pode ser anterior à data de entrada',
       });
+    }
+    if (v.discountValue) {
+      const message = !v.discountType
+        ? 'Informe se o desconto é em R$ ou em %'
+        : v.discountType === 'percentual' && v.discountValue > 100
+          ? 'O desconto não pode passar de 100%'
+          : v.discountType === 'valor' && v.discountValue > calcTotal(v.items)
+            ? 'O desconto não pode ser maior que o total'
+            : '';
+      if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['discountValue'], message });
     }
     if (v.status === 'finalizada' && !v.paymentMethod) {
       ctx.addIssue({
@@ -197,6 +223,12 @@ export interface ServiceOrder {
   paymentMethod: string | null;
   installments: number | null;
   status: OrderStatus;
+  discountType: DiscountType | null;
+  /** O que foi digitado: reais ou percentual, conforme `discountType`. */
+  discountValue: number | null;
+  /** Desconto em reais (0 = sem desconto). */
+  discountAmount: number;
+  /** Valor a pagar (já com o desconto). */
   total: number;
   items: ServiceOrderItem[];
   createdAt: string;
@@ -315,6 +347,59 @@ export function calcTotal(items: { quantity: number; unitPrice: number }[]): num
     0,
   );
   return cents / 100;
+}
+
+/**
+ * Subtotal, desconto, valor a pagar e o rateio do desconto entre os itens (mesma ordem de `items`).
+ * O desconto em reais segue a mesma regra de `save_service_order` (migration 0005).
+ * O rateio é proporcional ao valor de cada item, em centavos, e a soma fecha exatamente.
+ */
+export function calcOrderTotals(
+  items: { quantity: number; unitPrice: number }[],
+  type?: DiscountType | null,
+  value?: number | null,
+) {
+  const gross = items.map((i) => Math.round(Number(i.quantity) * Number(i.unitPrice) * 100));
+  const subtotal = gross.reduce((acc, c) => acc + c, 0);
+
+  let discount = 0;
+  if (type && value && value > 0) {
+    discount =
+      type === 'percentual'
+        ? Math.round((subtotal * Math.round(value * 100)) / 10_000)
+        : Math.round(value * 100);
+    discount = Math.min(discount, subtotal);
+  }
+
+  // Cada item recebe a parte inteira; os centavos que sobram vão para os maiores restos.
+  const shares = gross.map((c) => (subtotal ? Math.floor((discount * c) / subtotal) : 0));
+  let left = discount - shares.reduce((acc, c) => acc + c, 0);
+  const byRemainder = gross
+    .map((c, idx) => ({ idx, rest: subtotal ? (discount * c) % subtotal : 0 }))
+    .sort((a, b) => b.rest - a.rest || a.idx - b.idx);
+  for (const { idx } of byRemainder) {
+    if (left <= 0) break;
+    shares[idx] += 1;
+    left -= 1;
+  }
+
+  return {
+    subtotal: subtotal / 100,
+    discount: discount / 100,
+    total: (subtotal - discount) / 100,
+    /** Percentual que o desconto representa sobre o subtotal. */
+    percent: subtotal ? (discount / subtotal) * 100 : 0,
+    lines: gross.map((c, idx) => ({
+      gross: c / 100,
+      discount: shares[idx] / 100,
+      net: (c - shares[idx]) / 100,
+    })),
+  };
+}
+
+/** 47.3684… -> "47,37%". */
+export function formatPercent(n: number): string {
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 }
 
 /** Nome do PDF: "Nome do cliente - Veículo - PLACA.pdf" (sem acentos/caracteres inválidos). */

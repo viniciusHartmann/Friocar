@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import {
+  calcOrderTotals,
   FinanceMethodSummary,
   FinanceOrder,
   FinanceOrderItem,
@@ -24,10 +25,18 @@ interface ItemRow {
   service: { name: string } | null;
 }
 
-/** Junta os itens de uma OS por serviço (o mesmo serviço pode aparecer em mais de uma linha). */
-function groupItems(items: ItemRow[]): FinanceOrderItem[] {
+/**
+ * Junta os itens de uma OS por serviço (o mesmo serviço pode aparecer em mais de uma linha).
+ * O valor é o líquido: o desconto da OS é rateado entre os itens.
+ */
+function groupItems(items: ItemRow[], discountAmount: number): FinanceOrderItem[] {
+  const { lines } = calcOrderTotals(
+    items.map((i) => ({ quantity: Number(i.quantity), unitPrice: Number(i.unit_price) })),
+    'valor',
+    discountAmount,
+  );
   const acc = new Map<string, { name: string; quantity: number; cents: number }>();
-  for (const i of items) {
+  for (const [idx, i] of items.entries()) {
     const key = i.service_id ?? `texto:${serviceKey(i.description)}`;
     const cur = acc.get(key) ?? {
       name: i.service?.name ?? `${i.description} (sem vínculo)`,
@@ -35,7 +44,7 @@ function groupItems(items: ItemRow[]): FinanceOrderItem[] {
       cents: 0,
     };
     cur.quantity += Number(i.quantity);
-    cur.cents += Math.round(Number(i.quantity) * Number(i.unit_price) * 100);
+    cur.cents += Math.round(lines[idx].net * 100);
     acc.set(key, cur);
   }
   return [...acc.entries()].map(([key, v]) => ({ key, name: v.name, quantity: v.quantity, total: v.cents / 100 }));
@@ -79,7 +88,7 @@ export class FinanceService {
       const { data, error } = await this.supabase.client
         .from('service_orders')
         .select(
-          'id, number, client_name, vehicle, plate, total, payment_method, installments, entry_date, exit_date, ' +
+          'id, number, client_name, vehicle, plate, total, discount_amount, payment_method, installments, entry_date, exit_date, ' +
             'items:service_order_items(service_id, description, quantity, unit_price, service:services(name))',
         )
         .eq('status', 'finalizada')
@@ -107,7 +116,7 @@ export class FinanceService {
       installments: r.installments == null ? null : Number(r.installments),
       entryDate: (r.entry_date as string | null) ?? null,
       exitDate: (r.exit_date as string | null) ?? null,
-      items: groupItems((r.items as ItemRow[]) ?? []),
+      items: groupItems((r.items as ItemRow[]) ?? [], Number(r.discount_amount ?? 0)),
     }));
 
     // Somas em centavos para não acumular erro de ponto flutuante.

@@ -58,6 +58,8 @@ docker-compose.yml               api :3001 + web :3000
 
 `service_orders` (cabeçalho, `number` sequencial por identity, `total` calculado) e `service_order_items` (itens, ordenados por `position`). Quem grava é a função SQL **`save_service_order(p_id, p_order jsonb, p_items jsonb, p_user)`**: cria ou atualiza a OS e **substitui todos os itens** numa única transação, recalculando o `total` no banco.
 
+Desconto (migration 0005): `discount_type` (`valor` ou `percentual`), `discount_value` (o que foi digitado) e `discount_amount` (em reais, calculado pela função SQL). `total` é o **valor a pagar**; o subtotal é `total + discount_amount`. O `unit_price` dos itens nunca é alterado: o rateio por item é calculado na leitura.
+
 `services` é o catálogo (`name` e `name_key`, coluna gerada e única). Cada item aponta para ele por `service_id`; `description` continua guardando o nome (é o que o PDF usa). `service_id` nulo só existe em itens antigos, digitados antes do catálogo.
 
 - `service_key(text)` (SQL) e `serviceKey()` (shared) definem quando dois nomes são o mesmo: ignoram maiúsculas, acentos e espaços repetidos. **Mantenha as duas iguais.** `name_key` é gravada: se a função mudar, é preciso recriar a coluna.
@@ -101,12 +103,13 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 | Data de saída ≥ data de entrada | `superRefine` do `orderInputSchema` (shared) **+** `min`/`max` nos inputs de data em `OrderForm.tsx` |
 | Finalizar exige ao menos 1 serviço e forma de pagamento | `superRefine` (shared) |
 | Serviço só pode vir do catálogo; texto antigo sem vínculo só se mantém em OS aberta | `superRefine` (shared, ao finalizar) e `OrdersService.assertServicesFromCatalog` (API); tela `ServiceSelect.tsx` |
-| Faturamento por serviço = soma de quantidade × valor dos itens das OS do período | `FinanceService` (`groupItems`, `summarizeServices`) |
+| Faturamento por serviço = soma de quantidade × valor dos itens das OS do período, já descontado | `FinanceService` (`groupItems`, `summarizeServices`) |
 | Parcelas obrigatórias no cartão de crédito (1–12; o `check` da coluna está na migration 0003) | `CREDIT_CARD`, `MAX_INSTALLMENTS`, `superRefine` (shared); a API zera `installments` se a forma não for cartão (`orders.mapper.ts`); campo em `OrderForm.tsx`; texto "Cartão de crédito (3x)" em `paymentLabel()` (shared) |
 | Formas de pagamento | `PAYMENT_METHODS` (shared) |
 | **OS finalizada não pode ser alterada** (só reaberta) | API: `OrdersService.save` (409); front: `locked` em `OrderForm.tsx` (fieldset desabilitado) |
 | **Financeiro:** "pagamento recebido" = OS finalizada com `exit_date` no período; valor pago = `total` da OS | `FinanceService.report` (`apps/api/src/finance`); filtro validado por `financeQuerySchema` (shared); tela `apps/web/src/app/(app)/financeiro/page.tsx` (gráfico Recharts, filtro por forma de pagamento no cliente). Somas em centavos. |
-| Total = soma de quantidade × valor | `calcTotal` (shared) **e** `save_service_order` (SQL) — mantenha as duas iguais |
+| Total = soma de quantidade × valor, menos o desconto | `calcTotal` e `calcOrderTotals` (shared) **e** `save_service_order` (SQL) — mantenha as duas iguais |
+| Desconto opcional: % de 0 a 100, R$ até o total, 2 casas; rateio proporcional entre os itens | `superRefine` e `calcOrderTotals` (shared), usado por `OrderForm.tsx` e `FinanceService`; exibição ao cliente em `OrderPdf.tsx` |
 | Nome do PDF `Cliente - Veículo - PLACA.pdf` | `pdfFileName` (shared) |
 | Máscara de CPF/CNPJ, CEP | `maskCpf`/`maskCnpj` em `OrderForm.tsx`; `viacep.ts` |
 | Layout e dados da empresa no PDF | `OrderPdf.tsx` |

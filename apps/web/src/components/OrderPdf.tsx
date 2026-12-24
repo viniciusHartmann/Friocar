@@ -1,5 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import { paymentLabel, type ServiceOrder } from '@friocar/shared';
+import { formatPercent, paymentLabel, type ServiceOrder } from '@friocar/shared';
 import { brl, dateBR } from '@/lib/format';
 
 const BRAND = '#0865A0';
@@ -31,6 +31,9 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 8 },
   totalLabel: { fontFamily: 'Helvetica-Bold', fontSize: 10, marginRight: 10, color: '#374151' },
   totalValue: { fontFamily: 'Helvetica-Bold', fontSize: 16, color: BRAND },
+  summaryRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 6 },
+  summaryLabel: { fontSize: 10, color: '#374151', marginRight: 10 },
+  summaryValue: { width: 90, textAlign: 'right', fontSize: 10 },
   signatures: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 18 },
   sigBox: { width: '44%' },
   // Proporção do arquivo (563x283): não distorce a assinatura.
@@ -93,7 +96,7 @@ export function OrderPdf({ order, logoUrl, signatureUrl }: { order: ServiceOrder
 
         {order.diagnosis ? (
           <View style={s.section} wrap={false}>
-            <Text style={s.sectionTitle}>Diagnóstico do veículo</Text>
+            <Text style={s.sectionTitle}>Diagnóstico/Observação do veículo</Text>
             <View style={s.box}><Text>{order.diagnosis}</Text></View>
           </View>
         ) : null}
@@ -113,10 +116,32 @@ export function OrderPdf({ order, logoUrl, signatureUrl }: { order: ServiceOrder
               <Text style={s.colTotal}>{brl(i.quantity * i.unitPrice)}</Text>
             </View>
           ))}
-          <View style={s.totalRow}>
-            <Text style={s.totalLabel}>TOTAL</Text>
-            <Text style={s.totalValue}>{brl(order.total)}</Text>
-          </View>
+          {order.discountAmount > 0 ? (
+            <View wrap={false}>
+              <View style={s.summaryRow}>
+                <Text style={s.summaryLabel}>Total</Text>
+                <Text style={s.summaryValue}>{brl(order.total + order.discountAmount)}</Text>
+              </View>
+              {/* Em %, o cliente vê o percentual; em R$, o valor do desconto. */}
+              <View style={s.summaryRow}>
+                <Text style={s.summaryLabel}>Desconto</Text>
+                <Text style={s.summaryValue}>
+                  {order.discountType === 'percentual'
+                    ? formatPercent(order.discountValue ?? 0)
+                    : brl(order.discountAmount)}
+                </Text>
+              </View>
+              <View style={s.totalRow}>
+                <Text style={s.totalLabel}>VALOR A PAGAR</Text>
+                <Text style={s.totalValue}>{brl(order.total)}</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={s.totalRow}>
+              <Text style={s.totalLabel}>TOTAL</Text>
+              <Text style={s.totalValue}>{brl(order.total)}</Text>
+            </View>
+          )}
         </View>
 
         <View style={s.row}>
