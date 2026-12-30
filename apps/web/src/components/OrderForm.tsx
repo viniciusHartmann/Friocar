@@ -215,9 +215,9 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     }
   }
 
-  const field = (f: TextField, label: string, opts: { required?: boolean; type?: string; placeholder?: string; className?: string; upper?: boolean; inputMode?: 'numeric' | 'tel'; min?: string; max?: string; onValue?: (v: string) => void } = {}) => (
+  const field = (f: TextField, label: string, opts: { required?: boolean; hint?: string;type?: string; placeholder?: string; className?: string; upper?: boolean; inputMode?: 'numeric' | 'tel'; min?: string; max?: string; onValue?: (v: string) => void } = {}) => (
     <div className={opts.className}>
-      <label className="label" htmlFor={f}>{label}{opts.required && <span className="text-red-600"> *</span>}</label>
+      <label className="label" htmlFor={f}>{label}{opts.required && <span className="text-red-600"> *</span>}{opts.hint && <span className="font-normal text-slate-400"> ({opts.hint})</span>}</label>
       <input id={f} type={opts.type ?? 'text'} inputMode={opts.inputMode} placeholder={opts.placeholder} min={opts.min} max={opts.max}
         className={`input ${errors[f] ? 'input-error' : ''} ${opts.upper ? 'uppercase' : ''}`}
         value={values[f]} onChange={(e) => (opts.onValue ? opts.onValue(e.target.value) : set(f, e.target.value))} />
@@ -294,10 +294,10 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
         <h2 className="section-title"><ClipboardList size={16} /> Dados da ordem</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           {field('entryDate', 'Data de entrada', {
-            type: 'date', max: values.exitDate || undefined,
+            type: 'date', required: true, max: values.exitDate || undefined,
             onValue: (v) => setValues((s) => ({ ...s, entryDate: v, exitDate: s.exitDate && v && s.exitDate < v ? v : s.exitDate })),
           })}
-          {field('exitDate', 'Data de saída', { type: 'date', required: true, min: values.entryDate || undefined })}
+          {field('exitDate', 'Data de saída', { type: 'date', hint: 'obrigatória para finalizar',min: values.entryDate || undefined })}
           {field('hours', 'Horas (Hs)')}
           {field('employee', 'Funcionário')}
           {field('warranty', 'Garantia', { placeholder: 'Ex.: 06 meses' })}

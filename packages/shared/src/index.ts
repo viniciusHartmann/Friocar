@@ -104,11 +104,13 @@ export const orderInputSchema = z
     color: optText(40),
     year: optText(10),
     employee: optText(80),
-    entryDate: optDate,
-    exitDate: z
-      .string({ required_error: 'Informe a data de saída', invalid_type_error: 'Informe a data de saída' })
-      .min(1, 'Informe a data de saída')
+    /** Sempre obrigatória, inclusive em OS aberta. Pode ser retroativa (ex.: OS de ontem). */
+    entryDate: z
+      .string({ required_error: 'Informe a data de entrada', invalid_type_error: 'Informe a data de entrada' })
+      .min(1, 'Informe a data de entrada')
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida'),
+    /** Obrigatória só para finalizar (ver superRefine). */
+    exitDate: optDate,
     hours: optText(20),
     diagnosis: optText(2000),
     warranty: optText(60),
@@ -155,6 +157,13 @@ export const orderInputSchema = z
         code: z.ZodIssueCode.custom,
         path: ['paymentMethod'],
         message: 'Informe a forma de pagamento para finalizar a OS',
+      });
+    }
+    if (v.status === 'finalizada' && !v.exitDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['exitDate'],
+        message: 'Informe a data de saída para finalizar a OS',
       });
     }
     if (v.paymentMethod === CREDIT_CARD && !v.installments) {

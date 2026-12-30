@@ -16,7 +16,18 @@ Menu **Consultar OS**.
 - **Clique na linha** (ou no cartão, no celular) para abrir a OS.
 
 ## Criar uma nova OS
-Menu **Nova OS**. Campos com `*` são obrigatórios: **nome do cliente, veículo, placa e data de saída**. Todo o resto é opcional.
+Menu **Nova OS**. Campos com `*` são obrigatórios: **nome do cliente, veículo, placa e data de entrada**. A **data de saída** só é obrigatória para finalizar.
+
+### Datas da OS
+
+| Campo | Salvar como aberta | Finalizar OS |
+|---|---|---|
+| **Data de entrada** | obrigatória | obrigatória |
+| **Data de saída** | opcional (pode ficar em branco) | obrigatória |
+
+- A data de entrada já vem preenchida com **hoje**, mas pode ser **retroativa** (ex.: cadastrar hoje uma OS de ontem).
+- A data de saída não pode ser anterior à de entrada.
+- OS antiga sem data de entrada: o sistema pede a data na próxima vez que ela for salva ou reaberta.
 
 | Seção | Observações |
 |---|---|
@@ -34,8 +45,8 @@ Fica abaixo dos serviços. Escolha **R$** ou **%** e digite o valor (trocar entr
 - A lista de OS, o financeiro e a mensagem do WhatsApp usam o **valor a pagar**.
 
 Botões no fim da tela:
-- **Salvar como aberta** — guarda e deixa a OS em andamento.
-- **Finalizar OS** — guarda e fecha a OS (exige ao menos um serviço e a **forma de pagamento**).
+- **Salvar como aberta** — guarda e deixa a OS em andamento (não exige data de saída).
+- **Finalizar OS** — guarda e fecha a OS (exige a **data de saída**, ao menos um serviço e a **forma de pagamento**).
 
 ## Escolher ou cadastrar um serviço
 1. Clique no campo **Serviço** e digite parte do nome. A pesquisa não diferencia maiúsculas nem acentos (`gas` encontra *Carga de Gás*).
@@ -84,6 +95,6 @@ Menu **Usuários** (todos os usuários são administradores).
 |---|---|
 | Primeiro acesso do dia demora até ~1 min | O servidor gratuito estava "dormindo". Aguarde; o ping automático reduz isso. |
 | Tela "sem permissão" | O usuário existe mas não recebeu permissão de equipe. Peça a um administrador técnico para rodar o `bootstrap:admin` (veja DESENVOLVIMENTO.md). |
-| "Confira os campos destacados" | Preencha nome, veículo e placa; confira datas e parcelas. |
+| "Confira os campos destacados" | Preencha nome, veículo, placa e data de entrada (e a data de saída, se estiver finalizando); confira as parcelas. |
 | WhatsApp Web abre mas sem o PDF | Esperado no computador: anexe o arquivo baixado manualmente. |
 | Tela antiga depois de atualização | Pressione **Ctrl+F5**. |

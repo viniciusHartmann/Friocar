@@ -99,9 +99,11 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 
 | Regra | Onde |
 |---|---|
-| Campos obrigatórios (cliente, veículo, placa, data de saída) e tamanhos máximos | `orderInputSchema` (shared) |
+| Campos obrigatórios (cliente, veículo, placa, data de entrada) e tamanhos máximos | `orderInputSchema` (shared) |
+| **Data de entrada:** sempre obrigatória (aberta ou finalizada), aceita data retroativa, sem limite mínimo | `entryDate` no `orderInputSchema` (shared); nasce com hoje em `OrderForm.tsx` |
+| **Data de saída:** opcional em OS aberta, obrigatória só para finalizar. **Não volte a exigi-la ao salvar como aberta** | `superRefine` (shared); aviso no rótulo em `OrderForm.tsx` |
 | Data de saída ≥ data de entrada | `superRefine` do `orderInputSchema` (shared) **+** `min`/`max` nos inputs de data em `OrderForm.tsx` |
-| Finalizar exige ao menos 1 serviço e forma de pagamento | `superRefine` (shared) |
+| Finalizar exige data de saída, ao menos 1 serviço e forma de pagamento | `superRefine` (shared) |
 | Serviço só pode vir do catálogo; texto antigo sem vínculo só se mantém em OS aberta | `superRefine` (shared, ao finalizar) e `OrdersService.assertServicesFromCatalog` (API); tela `ServiceSelect.tsx` |
 | Faturamento por serviço = soma de quantidade × valor dos itens das OS do período, já descontado | `FinanceService` (`groupItems`, `summarizeServices`) |
 | Parcelas obrigatórias no cartão de crédito (1–12; o `check` da coluna está na migration 0003) | `CREDIT_CARD`, `MAX_INSTALLMENTS`, `superRefine` (shared); a API zera `installments` se a forma não for cartão (`orders.mapper.ts`); campo em `OrderForm.tsx`; texto "Cartão de crédito (3x)" em `paymentLabel()` (shared) |
@@ -146,7 +148,7 @@ Exemplo real: *parcelas* (`installments`).
 
 1. Criar OS só com obrigatórios; criar OS com todos os campos e itens.
 2. Cartão de crédito sem parcelas → erro; com parcelas → PDF mostra "(Nx)".
-3. Data de saída anterior à entrada → bloqueada.
+3. Datas: salvar aberta sem saída → salva; finalizar sem saída → erro; salvar sem entrada → erro; entrada de ontem → aceita; saída anterior à entrada → bloqueada.
 4. Finalizar → campos travados; **Reabrir OS** → editável; PUT direto em finalizada → 409.
 5. PDF: cabeçalho, itens, total, pagamento, nome do arquivo.
 8. Serviços: cadastrar `carga de gas` existindo *Carga de Gás* não duplica; a soma da aba **Por serviço** é igual ao total do período.
