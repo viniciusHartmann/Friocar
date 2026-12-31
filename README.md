@@ -22,7 +22,7 @@ O PDF **não é guardado**: é montado em tempo real a partir dos dados salvos. 
 apps/web         Next.js (login, OS, usuários, PDF)
 apps/api         NestJS (guard Firebase, OS, usuários, health, rate limit)
 packages/shared  schemas Zod e tipos compartilhados web/api
-supabase/migrations/   0001 (tabelas), 0002 (cidade/UF), 0003 (parcelas), 0004 (serviços), 0005 (desconto) — rodar em ordem no SQL Editor
+supabase/migrations/   0001 (tabelas), 0002 (cidade/UF), 0003 (parcelas), 0004 (serviços), 0005 (desconto), 0006 (mensagem do WhatsApp) — rodar em ordem no SQL Editor
 docs/                  USO.md e DESENVOLVIMENTO.md
 ```
 

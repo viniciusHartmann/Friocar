@@ -12,6 +12,7 @@ import { OrdersController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
 import { ServicesController } from './services/services.controller';
 import { ServicesService } from './services/services.service';
+import { SettingsController } from './settings/settings.controller';
 import { SignatureController } from './signature/signature.controller';
 import { SupabaseService } from './supabase/supabase.service';
 import { UsersController } from './users/users.controller';
@@ -28,7 +29,7 @@ import { UsersService } from './users/users.service';
       ],
     }),
   ],
-  controllers: [HealthController, OrdersController, FinanceController, ServicesController, SignatureController, UsersController],
+  controllers: [HealthController, OrdersController, FinanceController, ServicesController, SignatureController, SettingsController, UsersController],
   providers: [
     FirebaseService,
     SupabaseService,

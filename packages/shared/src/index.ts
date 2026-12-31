@@ -422,3 +422,65 @@ export function pdfFileName(o: { clientName: string; vehicle: string; plate: str
       .trim();
   return `${clean(o.clientName)} - ${clean(o.vehicle)} - ${clean(o.plate).toUpperCase()}.pdf`;
 }
+
+/* ---------- Mensagem do WhatsApp ---------- */
+
+/** Dados da OS que a mensagem pode usar. */
+type MessageOrder = Pick<
+  ServiceOrder,
+  | 'number' | 'clientName' | 'vehicle' | 'plate' | 'color' | 'year' | 'entryDate' | 'exitDate' | 'total'
+  | 'discountAmount' | 'paymentMethod' | 'installments' | 'warranty' | 'employee'
+> & { items: { description: string }[] };
+
+const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const shortDate = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '');
+
+/** Variáveis `{{Nome}}` disponíveis. Para criar uma nova, basta acrescentar aqui. */
+export const WHATSAPP_VARIABLES: { name: string; label: string; value: (o: MessageOrder) => string }[] = [
+  { name: 'NomeCliente', label: 'Nome do cliente', value: (o) => o.clientName },
+  { name: 'PrimeiroNome', label: 'Primeiro nome', value: (o) => o.clientName.trim().split(/\s+/)[0] },
+  { name: 'NumeroOS', label: 'Número da OS', value: (o) => String(o.number) },
+  { name: 'valorDaOS', label: 'Valor da OS', value: (o) => money(o.total) },
+  { name: 'Desconto', label: 'Desconto', value: (o) => money(o.discountAmount) },
+  { name: 'Veiculo', label: 'Veículo', value: (o) => o.vehicle },
+  { name: 'PlacaVeiculo', label: 'Placa', value: (o) => o.plate },
+  { name: 'CorVeiculo', label: 'Cor', value: (o) => o.color ?? '' },
+  { name: 'AnoVeiculo', label: 'Ano', value: (o) => o.year ?? '' },
+  { name: 'DataEntrada', label: 'Data de entrada', value: (o) => shortDate(o.entryDate) },
+  { name: 'DataSaida', label: 'Data de saída', value: (o) => shortDate(o.exitDate) },
+  { name: 'Servicos', label: 'Serviços', value: (o) => o.items.map((i) => i.description).join(', ') },
+  { name: 'FormaPagamento', label: 'Forma de pagamento', value: (o) => paymentLabel(o) },
+  { name: 'Garantia', label: 'Garantia', value: (o) => o.warranty ?? '' },
+  { name: 'Funcionario', label: 'Funcionário', value: (o) => o.employee ?? '' },
+];
+
+export const DEFAULT_WHATSAPP_MESSAGE =
+  'Olá, {{NomeCliente}}! Segue a Ordem de Serviço nº {{NumeroOS}} do veículo {{Veiculo}} ({{PlacaVeiculo}}). Total: {{valorDaOS}}. Friocar';
+
+export const MAX_WHATSAPP_MESSAGE = 1000;
+
+const VARIABLE = /\{\{\s*([^{}]*?)\s*\}\}/g;
+const findVariable = (name: string) => WHATSAPP_VARIABLES.find((v) => v.name.toLowerCase() === name.toLowerCase());
+
+/** Troca as variáveis pelos dados da OS (maiúsculas/minúsculas não importam). */
+export function renderWhatsappMessage(template: string, order: MessageOrder): string {
+  return template.replace(VARIABLE, (match, name: string) => findVariable(name)?.value(order) ?? match);
+}
+
+export const whatsappMessageSchema = z.object({
+  template: z
+    .string()
+    .trim()
+    .min(1, 'Escreva a mensagem')
+    .max(MAX_WHATSAPP_MESSAGE, `Use no máximo ${MAX_WHATSAPP_MESSAGE} caracteres`)
+    .superRefine((text, ctx) => {
+      const unknown = [...text.matchAll(VARIABLE)].filter((m) => !findVariable(m[1])).map((m) => m[0]);
+      if (unknown.length) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Variável desconhecida: ${unknown.join(', ')}` });
+      }
+    }),
+});
+
+export interface WhatsappMessageSetting {
+  template: string;
+}

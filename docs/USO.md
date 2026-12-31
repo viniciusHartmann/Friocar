@@ -74,6 +74,13 @@ Salve a OS antes de enviar: o PDF usa os dados já salvos.
 
 O PDF já sai com a assinatura do responsável. Se aparecer o aviso *PDF gerado sem a assinatura*, tente de novo ou avise o administrador técnico.
 
+## Mensagem do WhatsApp
+Menu **Mensagem**: define o texto enviado junto com a OS. A mesma mensagem vale para todos os usuários.
+1. Escreva o texto e **clique nas variáveis** para incluir dados da OS onde o cursor está. Exemplo: `Olá {{NomeCliente}}, aqui está sua OS no valor de {{valorDaOS}}. Muito obrigado!`
+2. Confira a **Prévia** (usa dados de exemplo) e clique em **Salvar mensagem**.
+
+Variáveis: nome do cliente, primeiro nome, número da OS, valor, desconto, veículo, placa, cor, ano, datas de entrada e saída, serviços, forma de pagamento, garantia e funcionário. Se a OS não tiver a informação, o trecho fica em branco. **Usar mensagem padrão** recupera o texto original (é preciso salvar).
+
 ## Controle financeiro
 Menu **Financeiro**: soma das OS **finalizadas**, em duas abas: **Por forma de pagamento** e **Por serviço**. O período vale para as duas.
 - **Regra do período:** conta a **data de saída** da OS (dia em que o pagamento foi recebido). Só entram OS finalizadas.

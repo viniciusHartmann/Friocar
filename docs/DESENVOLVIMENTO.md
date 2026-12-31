@@ -91,6 +91,7 @@ Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment
 | `GET /users` · `POST /users` · `DELETE /users/:uid` | Gestão de usuários |
 | `POST /users/me/password-changed` | Limpa `mustChangePassword` |
 | `GET /signature` | Assinatura do PDF (`{ dataUrl }`); 404 se não estiver no bucket |
+| `GET /settings/whatsapp-message` · `PUT /settings/whatsapp-message` | Lê (ou devolve a padrão) e salva a mensagem do WhatsApp |
 | `GET /health` | Público, testa o banco |
 
 ## Regras de negócio — onde mudar cada uma
@@ -116,7 +117,7 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 | Máscara de CPF/CNPJ, CEP | `maskCpf`/`maskCnpj` em `OrderForm.tsx`; `viacep.ts` |
 | Layout e dados da empresa no PDF | `OrderPdf.tsx` |
 | Assinatura do responsável no PDF | Arquivo `assinatura.png` no bucket **privado** `private` do Supabase Storage (PNG transparente, 563×283; ao trocar, ajuste a proporção em `signature` no `OrderPdf.tsx`). Entregue só a usuários logados por `GET /signature`; nunca coloque no git nem em `public/` |
-| Mensagem do WhatsApp | `message` em `PdfActions.tsx` |
+| Mensagem do WhatsApp | Editável no menu **Mensagem** (tela `mensagem/page.tsx`, `GET`/`PUT /settings/whatsapp-message`, tabela `app_settings`, migration 0006). Variáveis, texto padrão e validação em `WHATSAPP_VARIABLES`, `DEFAULT_WHATSAPP_MESSAGE` e `whatsappMessageSchema` (shared); aplicada em `PdfActions.tsx` |
 | Cores/tema | `globals.css` (`--color-brand-*`, utilitários `btn`, `card`, `input`…) |
 | Quem acessa | claim `staff` (`auth.guard.ts`, `bootstrap-admin.ts`) |
 
