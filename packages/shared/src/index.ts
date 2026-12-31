@@ -258,6 +258,8 @@ export interface OrderListResponse {
   total: number;
   page: number;
   pageSize: number;
+  /** Soma em reais de todas as OS do filtro (todas as páginas). Só vem quando há busca ou status. */
+  filteredAmount?: number;
 }
 
 /* ---------- Financeiro ---------- */

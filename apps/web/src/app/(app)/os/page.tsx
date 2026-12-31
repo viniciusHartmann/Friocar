@@ -70,6 +70,18 @@ export default function OrdersListPage() {
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
+      {!error && res?.filteredAmount !== undefined && res.total > 0 && (
+        <div aria-live="polite"
+          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-brand-50 px-4 py-3 ${loading ? 'opacity-50' : ''}`}>
+          <span className="text-sm text-slate-600">
+            {res.total === 1 ? '1 OS encontrada' : `${res.total} OS encontradas`}
+          </span>
+          <span className="text-sm text-slate-600">
+            Total do filtro: <strong className="text-lg text-brand-700">{brl(res.filteredAmount)}</strong>
+          </span>
+        </div>
+      )}
+
       <div className="card overflow-hidden p-0 sm:p-0">
         {loading && !res ? (
           <p className="p-6 text-center text-sm text-slate-500">

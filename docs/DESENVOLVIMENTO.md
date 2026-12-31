@@ -84,7 +84,7 @@ Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment
 
 | Método e rota | Função |
 |---|---|
-| `GET /orders?search=&status=&page=&pageSize=` | Lista paginada |
+| `GET /orders?search=&status=&page=&pageSize=` | Lista paginada. Com `search` ou `status`, inclui `filteredAmount` (soma de todas as páginas do filtro) |
 | `GET /orders/:id` | OS com itens |
 | `POST /orders` | Cria |
 | `PUT /orders/:id` | Atualiza / finaliza / reabre |

@@ -25,30 +25,57 @@ export class OrdersService {
 
   async list(q: ListQuery): Promise<OrderListResponse> {
     const from = (q.page - 1) * q.pageSize;
-    let query = this.supabase.client
-      .from('service_orders')
-      .select('*', { count: 'exact' })
-      .order('number', { ascending: false })
-      .range(from, from + q.pageSize - 1);
-
-    if (q.status === 'aberta' || q.status === 'finalizada') query = query.eq('status', q.status);
-
+    const status = q.status === 'aberta' || q.status === 'finalizada' ? q.status : null;
     // Remove caracteres que têm significado na sintaxe de filtros do PostgREST (evita injeção de filtro).
     const s = (q.search ?? '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().slice(0, 60);
-    if (s) {
-      const parts = [`client_name.ilike.%${s}%`, `plate.ilike.%${s}%`, `vehicle.ilike.%${s}%`];
-      if (/^\d{1,9}$/.test(s)) parts.push(`number.eq.${s}`);
-      query = query.or(parts.join(','));
-    }
+    const parts = s ? [`client_name.ilike.%${s}%`, `plate.ilike.%${s}%`, `vehicle.ilike.%${s}%`] : [];
+    if (/^\d{1,9}$/.test(s)) parts.push(`number.eq.${s}`);
 
-    const { data, count, error } = await query;
+    // A listagem e a soma precisam aplicar exatamente os mesmos filtros.
+    const filtered = (columns: '*' | 'total', count?: 'exact') => {
+      let query = this.supabase.client.from('service_orders').select(columns, { count });
+      if (status) query = query.eq('status', status);
+      if (parts.length) query = query.or(parts.join(','));
+      return query;
+    };
+
+    const [{ data, count, error }, filteredAmount] = await Promise.all([
+      filtered('*', 'exact')
+        .order('number', { ascending: false })
+        .range(from, from + q.pageSize - 1),
+      status || s
+        ? this.sumTotals((start, end) =>
+            filtered('total')
+              .order('number')
+              .range(start, end),
+          )
+        : undefined,
+    ]);
     if (error) this.fail('listar', error);
     return {
       data: (data ?? []).map(fromDbRow),
       total: count ?? 0,
       page: q.page,
       pageSize: q.pageSize,
+      filteredAmount,
     };
+  }
+
+  /** Soma o `total` de todas as linhas, lendo em lotes (o Supabase limita as linhas por consulta). */
+  private async sumTotals(
+    fetch: (start: number, end: number) => PromiseLike<{
+      data: { total: unknown }[] | null;
+      error: { message: string; code?: string } | null;
+    }>,
+  ): Promise<number> {
+    let cents = 0;
+    for (let start = 0; ; ) {
+      const { data, error } = await fetch(start, start + 999);
+      if (error) this.fail('somar', error);
+      if (!data?.length) return cents / 100;
+      for (const row of data) cents += Math.round(Number(row.total) * 100);
+      start += data.length;
+    }
   }
 
   async get(id: string): Promise<ServiceOrder> {
