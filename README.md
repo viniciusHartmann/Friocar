@@ -10,7 +10,7 @@ Sistema web (responsivo) para cadastrar, consultar e enviar ordens de serviço d
 | Dados | Supabase Postgres (`supabase/migrations`) | Supabase |
 | PDF | `@react-pdf/renderer`, gerado no navegador na hora | — |
 
-O PDF **não é guardado**: é montado em tempo real a partir dos dados salvos. No celular, "Enviar por WhatsApp" abre o compartilhamento nativo já com o PDF anexado; no desktop baixa o arquivo (`Nome - Veículo - PLACA.pdf`) e abre o WhatsApp Web.
+O PDF **não é guardado**: é montado em tempo real a partir dos dados salvos. No celular, "Enviar por WhatsApp" abre o compartilhamento nativo já com o PDF anexado; no computador, compartilha o PDF (`Nome - Veículo - PLACA.pdf`) com o WhatsApp Desktop e copia o número do cliente, se houver; em navegador sem compartilhamento de arquivos, baixa o PDF e abre o WhatsApp Web.
 
 ## Documentação
 - [Manual de uso](docs/USO.md) — para quem usa o sistema na oficina.

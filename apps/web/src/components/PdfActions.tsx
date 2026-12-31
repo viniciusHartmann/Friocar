@@ -2,9 +2,9 @@
 
 import { pdfFileName, type ServiceOrder } from '@friocar/shared';
 import { Download, MessageCircle } from 'lucide-react';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { brl } from '@/lib/format';
+import { brl, whatsappNumber } from '@/lib/format';
 
 /** Gera o PDF na hora (no navegador) a partir dos dados salvos — nada é armazenado. */
 async function buildPdf(order: ServiceOrder): Promise<{ file: File; signed: boolean }> {
@@ -28,11 +28,27 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** O navegador sabe compartilhar PDF? Testado com um arquivo vazio, ainda no clique. */
+function canSharePdf(): boolean {
+  const probe = new File([], 'os.pdf', { type: 'application/pdf' });
+  return Boolean(navigator.canShare?.({ files: [probe] }));
+}
+
 export function PdfActions({ order }: { order: ServiceOrder }) {
   const [busy, setBusy] = useState<'pdf' | 'wa' | null>(null);
   const [error, setError] = useState('');
   const [waLink, setWaLink] = useState('');
   const [unsigned, setUnsigned] = useState(false);
+  // Computador: PDF compartilhado com o WhatsApp Desktop, como no celular.
+  const [share, setShare] = useState<{ file: File; retry: boolean } | null>(null);
+  const [copied, setCopied] = useState<'phone' | 'message' | null>(null);
+  const phone = whatsappNumber(order.phone);
+
+  // OS alterada: o PDF guardado ficou desatualizado.
+  useEffect(() => {
+    setShare(null);
+    setWaLink('');
+  }, [order]);
 
   const message =
     `Olá, ${order.clientName}! Segue a Ordem de Serviço nº ${order.number} ` +
@@ -52,18 +68,57 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
     }
   }
 
+  const webUrl = `https://web.whatsapp.com/send?${phone ? `phone=${phone}&` : ''}text=${encodeURIComponent(message)}`;
+
+  async function copy(what: 'phone' | 'message') {
+    try {
+      await navigator.clipboard.writeText(what === 'phone' ? phone : message);
+      setCopied(what);
+    } catch {
+      setCopied(null); // sem permissão: o envio continua
+    }
+  }
+
+  /** Baixa o PDF e abre o WhatsApp Web (na conversa do cliente, se a OS tiver número). */
+  function sendByWeb(file: File, tab?: Window | null) {
+    download(file);
+    setWaLink(webUrl);
+    if (tab && !tab.closed) tab.location.href = webUrl;
+    else window.open(webUrl, '_blank', 'noopener');
+  }
+
+  /** Janela de compartilhar do Windows, onde se escolhe o WhatsApp e o contato. */
+  async function shareOnDesktop(file: File) {
+    setShare({ file, retry: false });
+    try {
+      await navigator.share({ files: [file], text: message });
+    } catch (e) {
+      const { name } = e as DOMException;
+      if (name === 'AbortError') return; // usuário cancelou
+      // O PDF demorou e o navegador exige um novo clique.
+      if (name === 'NotAllowedError') return setShare({ file, retry: true });
+      setShare(null);
+      sendByWeb(file);
+    }
+  }
+
   async function onWhatsApp() {
     setError('');
     setWaLink('');
+    setShare(null);
+    setCopied(null);
     setBusy('wa');
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    // Desktop: abre a aba já no clique (antes de gerar o PDF) para o navegador não bloquear o pop-up.
-    const tab = isMobile ? null : window.open('about:blank', '_blank');
+    const useShare = !isMobile && canSharePdf();
+    // O compartilhamento não deixa escolher o contato: o número, se houver, vai copiado para colar na busca.
+    if (useShare && phone) void copy('phone');
+    // WhatsApp Web: abre a aba já no clique (antes de gerar o PDF) para o navegador não bloquear o pop-up.
+    const tab = isMobile || useShare ? null : window.open('about:blank', '_blank');
     try {
       const { file, signed } = await buildPdf(order);
       setUnsigned(!signed);
+      if (useShare) return await shareOnDesktop(file);
       // Celular: abre o compartilhamento nativo já com o PDF anexado.
-      // (No desktop o Chrome/Edge abriria o compartilhamento do Windows, não o WhatsApp Web.)
       if (isMobile && navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], text: message });
@@ -72,13 +127,8 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
           if ((e as DOMException).name === 'AbortError') return; // usuário cancelou
         }
       }
-      // Desktop: baixa o PDF e abre o WhatsApp Web sem destinatário fixo,
-      // para você escolher o contato e anexar o arquivo baixado.
-      download(file);
-      const url = `https://web.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-      setWaLink(url);
-      if (tab && !tab.closed) tab.location.href = url;
-      else window.open(url, '_blank', 'noopener');
+      // Navegador sem compartilhamento de arquivos: baixa o PDF para anexar no WhatsApp Web.
+      sendByWeb(file, tab);
     } catch {
       tab?.close();
       setError('Não foi possível gerar o PDF.');
@@ -97,9 +147,48 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
           <MessageCircle size={16} /> {busy === 'wa' ? 'Gerando…' : 'Enviar por WhatsApp'}
         </button>
       </div>
+      {share && (
+        <div className="space-y-1 text-xs text-slate-600">
+          {share.retry ? (
+            <button className="btn-whatsapp" onClick={() => shareOnDesktop(share.file)}>
+              <MessageCircle size={16} /> Compartilhar PDF
+            </button>
+          ) : (
+            <p>
+              Escolha o <strong>WhatsApp</strong>,{' '}
+              {phone ? (
+                <>cole o número <strong>+{phone}</strong> na busca</>
+              ) : (
+                'escolha o contato'
+              )}
+              , revise e envie. Se a mensagem não aparecer, copie e cole na legenda.
+            </p>
+          )}
+          <p className="flex flex-wrap gap-3 font-semibold text-emerald-700">
+            {phone && (
+              <button type="button" className="underline" onClick={() => copy('phone')}>
+                {copied === 'phone' ? 'Número copiado' : 'Copiar número'}
+              </button>
+            )}
+            <button type="button" className="underline" onClick={() => copy('message')}>
+              {copied === 'message' ? 'Mensagem copiada' : 'Copiar mensagem'}
+            </button>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                setShare(null);
+                sendByWeb(share.file);
+              }}
+            >
+              Usar WhatsApp Web
+            </button>
+          </p>
+        </div>
+      )}
       {waLink && (
         <p className="text-xs text-slate-600">
-          PDF baixado. No WhatsApp Web, escolha o contato e anexe o arquivo baixado.{' '}
+          PDF baixado. No WhatsApp Web, {phone ? 'confira a conversa' : 'escolha o contato'} e anexe o arquivo baixado.{' '}
           <a href={waLink} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 underline">
             Abrir WhatsApp novamente
           </a>

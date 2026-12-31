@@ -66,7 +66,9 @@ No topo da OS:
 - **Baixar PDF** — gera o PDF na hora (nada fica guardado no servidor). Nome do arquivo: `Cliente - Veículo - PLACA.pdf`.
 - **Enviar por WhatsApp**
   - **Celular:** abre o compartilhamento do aparelho com o PDF já anexado; escolha o contato.
-  - **Computador:** baixa o PDF e abre o **WhatsApp Web** com a mensagem pronta e **sem contato definido**. Escolha o contato e **anexe o PDF baixado** (arraste o arquivo ou use o clipe → Documento). O navegador não permite anexar o arquivo automaticamente.
+  - **Computador:** abre a janela de compartilhar do Windows com o PDF **já anexado**. Escolha o **WhatsApp**, escolha o contato, revise e envie. Se a OS tem telefone, o número vai copiado: cole (**Ctrl+V**) na busca. Se a mensagem não vier junto, clique em **Copiar mensagem** e cole na legenda. O sistema não consegue escolher o contato sozinho.
+    - Precisa do **WhatsApp Desktop** instalado e conectado, usando **Chrome ou Edge**. Sem o aplicativo, clique em **Usar WhatsApp Web**: o PDF é baixado, para você **anexar o arquivo** (arraste ou use o clipe → Documento). O WhatsApp Web não permite anexar automaticamente.
+    - Em navegador que não compartilha arquivos, o sistema já baixa o PDF e abre o WhatsApp Web.
 
 Salve a OS antes de enviar: o PDF usa os dados já salvos.
 
@@ -96,5 +98,6 @@ Menu **Usuários** (todos os usuários são administradores).
 | Primeiro acesso do dia demora até ~1 min | O servidor gratuito estava "dormindo". Aguarde; o ping automático reduz isso. |
 | Tela "sem permissão" | O usuário existe mas não recebeu permissão de equipe. Peça a um administrador técnico para rodar o `bootstrap:admin` (veja DESENVOLVIMENTO.md). |
 | "Confira os campos destacados" | Preencha nome, veículo, placa e data de entrada (e a data de saída, se estiver finalizando); confira as parcelas. |
-| WhatsApp Web abre mas sem o PDF | Esperado no computador: anexe o arquivo baixado manualmente. |
+| WhatsApp Web abre mas sem o PDF | Esperado: anexe o arquivo baixado. Para ir anexado, use o WhatsApp Desktop no Chrome ou Edge. |
+| O WhatsApp não aparece na janela de compartilhar | Instale e conecte o WhatsApp Desktop, ou clique em **Usar WhatsApp Web**. |
 | Tela antiga depois de atualização | Pressione **Ctrl+F5**. |
