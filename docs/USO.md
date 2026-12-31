@@ -76,6 +76,16 @@ No topo da OS:
     - Precisa do **WhatsApp Desktop** instalado e conectado, usando **Chrome ou Edge**. Sem o aplicativo, clique em **Usar WhatsApp Web**: o PDF é baixado, para você **anexar o arquivo** (arraste ou use o clipe → Documento). O WhatsApp Web não permite anexar automaticamente.
     - Em navegador que não compartilha arquivos, o sistema já baixa o PDF e abre o WhatsApp Web.
 
+### Pasta dos PDFs (computador)
+
+No **Chrome ou Edge**, os PDFs podem ir para uma pasta sua em vez de Downloads:
+
+1. Clique em **Baixar PDF** (ou em **Escolher pasta**, abaixo dos botões).
+2. Na janela que abrir, vá em **Área de Trabalho**, clique em **Nova pasta**, dê o nome **OS - Friocar** e selecione-a.
+3. Se o navegador perguntar se o site pode salvar arquivos, permita (se houver a opção **Permitir em todas as visitas**, escolha-a).
+
+A escolha vale para este computador e navegador. Para mudar, clique em **Trocar pasta**. Se já existir um arquivo com o mesmo nome, o novo é salvo como `... (2).pdf`, sem apagar o anterior. Se a janela for cancelada ou a permissão negada, o PDF vai para Downloads. No celular, continua como antes.
+
 Salve a OS antes de enviar: o PDF usa os dados já salvos.
 
 O PDF já sai com a assinatura do responsável. Se aparecer o aviso *PDF gerado sem a assinatura*, tente de novo ou avise o administrador técnico.

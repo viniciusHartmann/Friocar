@@ -119,6 +119,7 @@ A maioria das regras vive em **`packages/shared/src/index.ts`** e vale automatic
 | Total = soma de quantidade × valor, menos o desconto | `calcTotal` e `calcOrderTotals` (shared) **e** `save_service_order` (SQL) — mantenha as duas iguais |
 | Desconto opcional: % de 0 a 100, R$ até o total, 2 casas; rateio proporcional entre os itens | `superRefine` e `calcOrderTotals` (shared), usado por `OrderForm.tsx` e `FinanceService`; exibição ao cliente em `OrderPdf.tsx` |
 | Nome do PDF `Cliente - Veículo - PLACA.pdf` | `pdfFileName` (shared) |
+| Pasta dos PDFs no computador (Chrome/Edge; guardada no IndexedDB do navegador, sem sobrescrever) | `lib/pdfFolder.ts`, usado por `PdfActions.tsx` |
 | Máscara de CPF/CNPJ, CEP | `maskCpf`/`maskCnpj` em `OrderForm.tsx`; `viacep.ts` |
 | Layout e dados da empresa no PDF | `OrderPdf.tsx` |
 | Assinatura do responsável no PDF | Arquivo `assinatura.png` no bucket **privado** `private` do Supabase Storage (PNG transparente, 563×283; ao trocar, ajuste a proporção em `signature` no `OrderPdf.tsx`). Entregue só a usuários logados por `GET /signature`; nunca coloque no git nem em `public/` |

@@ -11,6 +11,14 @@ import { Download, MessageCircle } from 'lucide-react';
 import { createElement, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { whatsappNumber } from '@/lib/format';
+import {
+  canWrite,
+  choosePdfFolder,
+  loadPdfFolder,
+  type PdfFolder,
+  saveToFolder,
+  supportsPdfFolder,
+} from '@/lib/pdfFolder';
 
 /** Gera o PDF na hora (no navegador) a partir dos dados salvos — nada é armazenado. */
 async function buildPdf(order: ServiceOrder): Promise<{ file: File; signed: boolean }> {
@@ -57,20 +65,60 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
   const [share, setShare] = useState<{ file: File; message: string; retry: boolean } | null>(null);
   const [copied, setCopied] = useState<'phone' | 'message' | null>(null);
   const phone = whatsappNumber(order.phone);
+  // Pasta do computador para os PDFs (Chrome/Edge). Sem ela, vai para Downloads.
+  const [folderSupported, setFolderSupported] = useState(false);
+  const [folder, setFolder] = useState<PdfFolder | null>(null);
+  const [saved, setSaved] = useState('');
+
+  useEffect(() => {
+    setFolderSupported(supportsPdfFolder());
+    void loadPdfFolder().then(setFolder);
+  }, []);
 
   // OS alterada: o PDF guardado ficou desatualizado.
   useEffect(() => {
     setShare(null);
     setWaLink('');
+    setSaved('');
   }, [order]);
+
+  /** Salva na pasta escolhida; se não der (sem pasta, sem permissão, pasta apagada), baixa normalmente. */
+  async function savePdf(file: File, target: PdfFolder | null) {
+    if (target && (await canWrite(target, false))) {
+      try {
+        const name = await saveToFolder(target, file);
+        setSaved(`PDF salvo na pasta “${target.name}”: ${name}`);
+        return;
+      } catch {
+        // cai no download comum
+      }
+    }
+    download(file);
+    setSaved(target ? `Não foi possível salvar na pasta “${target.name}”: o PDF foi para Downloads.` : '');
+  }
+
+  async function onChooseFolder() {
+    const chosen = await choosePdfFolder();
+    if (!chosen) return;
+    setFolder(chosen);
+    setSaved('');
+  }
 
   async function onDownload() {
     setError('');
+    setSaved('');
     setBusy('pdf');
     try {
+      // Pasta e permissão são pedidas antes de gerar o PDF, enquanto o clique ainda vale.
+      let target = folder;
+      if (!target && folderSupported) {
+        target = await choosePdfFolder();
+        if (target) setFolder(target);
+      }
+      if (target) await canWrite(target, true);
       const { file, signed } = await buildPdf(order);
       setUnsigned(!signed);
-      download(file);
+      await savePdf(file, target);
     } catch {
       setError('Não foi possível gerar o PDF.');
     } finally {
@@ -87,10 +135,10 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
     }
   }
 
-  /** Baixa o PDF e abre o WhatsApp Web (na conversa do cliente, se a OS tiver número). */
+  /** Salva o PDF e abre o WhatsApp Web (na conversa do cliente, se a OS tiver número). */
   function sendByWeb(file: File, message: string, tab?: Window | null) {
     const webUrl = `https://web.whatsapp.com/send?${phone ? `phone=${phone}&` : ''}text=${encodeURIComponent(message)}`;
-    download(file);
+    void savePdf(file, folder);
     setWaLink(webUrl);
     if (tab && !tab.closed) tab.location.href = webUrl;
     else window.open(webUrl, '_blank', 'noopener');
@@ -116,6 +164,7 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
     setWaLink('');
     setShare(null);
     setCopied(null);
+    setSaved('');
     setBusy('wa');
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const useShare = !isMobile && canSharePdf();
@@ -197,13 +246,26 @@ export function PdfActions({ order }: { order: ServiceOrder }) {
       )}
       {waLink && (
         <p className="text-xs text-slate-600">
-          PDF baixado. No WhatsApp Web, {phone ? 'confira a conversa' : 'escolha o contato'} e anexe o arquivo baixado.{' '}
+          No WhatsApp Web, {phone ? 'confira a conversa' : 'escolha o contato'} e anexe o PDF salvo.{' '}
           <a href={waLink} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 underline">
             Abrir WhatsApp novamente
           </a>
         </p>
       )}
-      {unsigned && <p className="text-xs text-amber-700">PDF gerado sem a assinatura: não foi possível carregá-la.</p>}
+      {saved && <p className="text-xs text-slate-600">{saved}</p>}
+      {folderSupported && (
+        <p className="text-xs text-slate-500">
+          {folder ? (
+            <>PDFs salvos na pasta <strong>{folder.name}</strong>. </>
+          ) : (
+            <>Crie a pasta <strong>OS - Friocar</strong> na área de trabalho para guardar os PDFs. </>
+          )}
+          <button type="button" className="font-semibold underline" onClick={onChooseFolder} disabled={busy !== null}>
+            {folder ? 'Trocar pasta' : 'Escolher pasta'}
+          </button>
+        </p>
+      )}
+      {unsigned &&<p className="text-xs text-amber-700">PDF gerado sem a assinatura: não foi possível carregá-la.</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );
