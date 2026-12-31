@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api-teste", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set PORT=3011&& set CORS_ORIGIN=http://localhost:3010&& npm run dev:api"], "port": 3011 },
+    { "name": "web-teste", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set NEXT_PUBLIC_API_URL=http://localhost:3011&& npm exec -w @friocar/web -- next dev -p 3010"], "port": 3010 }
+  ]
+}

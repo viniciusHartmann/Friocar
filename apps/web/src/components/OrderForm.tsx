@@ -166,6 +166,21 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     }
   }
 
+  /** Se algum serviço do formulário foi excluído na tela Serviços, desvincula e marca a linha. */
+  async function dropDeletedServices() {
+    const list = await api<Service[]>('/services').catch(() => null);
+    if (!list) return;
+    setServices(list);
+    const ids = new Set(list.map((s) => s.id));
+    const gone = items.flatMap((it, idx) => (it.serviceId && !ids.has(it.serviceId) ? [idx] : []));
+    if (!gone.length) return;
+    setItems((s) => s.map((it, i) => (gone.includes(i) ? { ...it, serviceId: '' } : it)));
+    setErrors((s) => ({
+      ...s,
+      ...Object.fromEntries(gone.map((i) => [`items.${i}.description`, 'Este serviço foi excluído. Selecione outro.'])),
+    }));
+  }
+
   async function save(nextStatus: OrderStatus) {
     setFormError('');
     setNotice('');
@@ -210,6 +225,7 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
         setErrors(Object.fromEntries(e.issues.map((i) => [i.path, i.message])));
       }
       setFormError((e as Error).message);
+      if (e instanceof ApiError && e.status === 400) await dropDeletedServices();
     } finally {
       setBusy(false);
     }

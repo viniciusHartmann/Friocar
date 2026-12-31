@@ -22,7 +22,7 @@ O PDF **não é guardado**: é montado em tempo real a partir dos dados salvos. 
 apps/web         Next.js (login, OS, usuários, PDF)
 apps/api         NestJS (guard Firebase, OS, usuários, health, rate limit)
 packages/shared  schemas Zod e tipos compartilhados web/api
-supabase/migrations/   0001 (tabelas), 0002 (cidade/UF), 0003 (parcelas), 0004 (serviços), 0005 (desconto), 0006 (mensagem do WhatsApp) — rodar em ordem no SQL Editor
+supabase/migrations/   0001 (tabelas), 0002 (cidade/UF), 0003 (parcelas), 0004 (serviços), 0005 (desconto), 0006 (mensagem do WhatsApp), 0007 (administração de serviços) — rodar em ordem no SQL Editor
 docs/                  USO.md e DESENVOLVIMENTO.md
 ```
 
@@ -63,7 +63,7 @@ Os nomes abaixo seguem a interface em português do console; se algum rótulo es
    (Não precisa de Firestore, de Hosting nem do plano Blaze.)
 ### 2. Supabase (banco)
 1. https://supabase.com → **New project** (região South America / São Paulo; guarde a senha do banco).
-2. **SQL Editor → New query** → cole e rode, em ordem, os arquivos de `supabase/migrations` (`0001` a `0005`). Do `0001` ao `0003` estão no repositório; o `0004_services.sql` em diante **não é versionado**: peça o arquivo a quem mantém o sistema. No `0004`, o bloco C (vincular OS antigas) é rodado um comando por vez.
+2. **SQL Editor → New query** → cole e rode, em ordem, os arquivos de `supabase/migrations` (`0001` a `0007`). Do `0001` ao `0003` estão no repositório; o `0004_services.sql` em diante **não é versionado**: peça o arquivo a quem mantém o sistema. No `0004`, o bloco C (vincular OS antigas) é rodado um comando por vez.
 3. **Storage → New bucket** → nome `private`, **Public bucket desligado** → envie o arquivo `assinatura.png` para a raiz do bucket (assinatura do PDF; o arquivo não está no repositório).
 4. **Project settings → API** → copie **Project URL** e a chave **service_role** para `apps/api/.env`. A `service_role` é secreta: só no servidor.
 
@@ -93,7 +93,6 @@ https://cron-job.org (grátis) → GET `https://SUA-API.onrender.com/health` a c
 - Token validado com checagem de revogação e usuário ativo.
 
 ## Próximos passos sugeridos
-- Tela para renomear, juntar e excluir serviços do catálogo.
 - Se a API rodar em mais de 1 instância, trocar o rate limit em memória por Redis (Upstash).
 - Logo em alta resolução/vetor para o PDF.
 

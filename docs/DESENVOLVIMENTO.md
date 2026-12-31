@@ -27,7 +27,7 @@ apps/api/src
   orders/                        controller, service, mapper (camelCase <-> snake_case)
   users/                         criação de usuário com senha temporária, remoção
   finance/                       Relatório financeiro (GET /finance)
-  services/                      Catálogo de serviços (GET/POST /services)
+  services/                      Catálogo de serviços (listar, cadastrar, renomear, excluir)
   health/                        /health (consulta o Supabase; usado pelo ping)
   scripts/bootstrap-admin.ts     Dá a claim `staff` a um usuário existente
 apps/web/src
@@ -65,6 +65,8 @@ Desconto (migration 0005): `discount_type` (`valor` ou `percentual`), `discount_
 - `service_key(text)` (SQL) e `serviceKey()` (shared) definem quando dois nomes são o mesmo: ignoram maiúsculas, acentos e espaços repetidos. **Mantenha as duas iguais.** `name_key` é gravada: se a função mudar, é preciso recriar a coluna.
 - `find_or_create_service(p_name, p_user)` cadastra ou devolve o equivalente.
 - `save_service_order` grava `service_id`; sem ele, tenta casar pelo nome.
+- `list_services_usage()`, `rename_service(p_id, p_name)` e `delete_service(p_id, p_replacement_id)` (migration `0007_service_admin.sql`) atendem a tela **Serviços**. Renomear atualiza `description` em todas as OS; excluir um serviço em uso exige substituto e não altera valores.
+- **Não rode a `0004` de novo:** a carga inicial traria de volta serviços excluídos ou renomeados.
 
 Para vincular itens antigos ou juntar sobras, use o bloco C da migration `0004_services.sql`.
 
@@ -88,6 +90,9 @@ Colunas de `service_orders` em snake_case (`client_name`, `entry_date`, `payment
 | `PUT /orders/:id` | Atualiza / finaliza / reabre |
 | `GET /finance?from=YYYY-MM-DD&to=YYYY-MM-DD` | Relatório financeiro (`to` opcional = só o dia de `from`): total, resumos por forma de pagamento (`byMethod`) e por serviço (`byService`) e lista das OS |
 | `GET /services` · `POST /services` | Lista o catálogo; cadastra (ou devolve o existente) |
+| `GET /services/usage` | Catálogo com a quantidade de OS e de itens por serviço |
+| `PUT /services/:id` | Renomeia (409 se o nome já existe) |
+| `DELETE /services/:id?replacementId=` | Exclui; em uso sem substituto responde 409 |
 | `GET /users` · `POST /users` · `DELETE /users/:uid` | Gestão de usuários |
 | `POST /users/me/password-changed` | Limpa `mustChangePassword` |
 | `GET /signature` | Assinatura do PDF (`{ dataUrl }`); 404 se não estiver no bucket |

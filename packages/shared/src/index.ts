@@ -67,6 +67,13 @@ export interface Service {
   name: string;
 }
 
+export interface ServiceUsage extends Service {
+  /** OS que usam o serviço. */
+  orderCount: number;
+  /** Linhas de OS que usam o serviço. */
+  itemCount: number;
+}
+
 /* ---------- Desconto ---------- */
 
 export const DISCOUNT_TYPES = ['valor', 'percentual'] as const;

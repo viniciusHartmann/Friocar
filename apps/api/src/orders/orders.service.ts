@@ -78,6 +78,10 @@ export class OrdersService {
     });
     if (error) {
       if (error.code === 'P0002') throw new NotFoundException('OS não encontrada');
+      // Formulário aberto com um serviço que foi excluído nesse meio tempo (FK de service_id).
+      if (error.code === '23503') {
+        throw new BadRequestException('Um serviço desta OS foi excluído. Selecione o serviço novamente.');
+      }
       this.fail('salvar', error);
     }
     return this.get(data as string);

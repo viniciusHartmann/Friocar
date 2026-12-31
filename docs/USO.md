@@ -53,9 +53,15 @@ Botões no fim da tela:
 2. Clique no serviço (ou use as setas e **Enter**).
 3. Se ele não existir, clique em **+ Cadastrar serviço "…"** e confirme em **Sim, cadastrar**: ele é salvo e já fica selecionado. **Cancelar** (ou **Esc**) volta ao campo sem salvar nada. Nas próximas OS aparece na lista.
 
-Não dá para salvar texto livre: o que não for selecionado é descartado ao sair do campo. O mesmo nome com outra grafia de acento ou maiúscula (*Carga de gas* e *Carga de Gás*) é um serviço só. Ainda não há tela para renomear ou excluir serviços; confira o nome antes de cadastrar.
+Não dá para salvar texto livre: o que não for selecionado é descartado ao sair do campo. O mesmo nome com outra grafia de acento ou maiúscula (*Carga de gas* e *Carga de Gás*) é um serviço só. Para corrigir um nome ou excluir um serviço, use o menu **Serviços**.
 
 **OS antigas:** um serviço digitado antes da lista, sem correspondente, aparece com o aviso *Texto antigo*. A OS pode ser salva como aberta assim, mas para **finalizar** é preciso escolher um serviço da lista.
+
+## Administrar serviços
+Menu **Serviços**: lista o catálogo, com a quantidade de OS que usam cada serviço.
+- **Cadastrar:** digite o nome e clique em **Cadastrar**. O cadastro pela própria OS continua funcionando.
+- **Editar** (lápis): o novo nome passa a valer em todas as OS, inclusive finalizadas, no PDF e no Financeiro. Os valores não mudam.
+- **Excluir** (lixeira): se o serviço estiver em alguma OS, é obrigatório escolher em **Substituir por** o serviço que ficará no lugar. As OS passam a mostrar o substituto, com os mesmos valores, e o faturamento é somado a ele. **Não dá para desfazer.**
 
 ## Abrir, editar e finalizar uma OS
 - OS **aberta**: pode ser editada livremente. Salve com **Salvar como aberta** ou feche com **Finalizar OS**.
