@@ -74,6 +74,85 @@ export interface ServiceUsage extends Service {
   itemCount: number;
 }
 
+/* ---------- Clientes ---------- */
+
+/** Campos que, além do nome, justificam um cadastro (cidade e UF vêm preenchidas por padrão). */
+export const CLIENT_DATA_FIELDS = [
+  'phone', 'email', 'cpf', 'cnpj', 'zipCode', 'address', 'addressNumber', 'neighborhood',
+] as const;
+export const CLIENT_FIELDS = [...CLIENT_DATA_FIELDS, 'city', 'state'] as const;
+export type ClientField = (typeof CLIENT_FIELDS)[number];
+
+export type ClientData = { name: string } & { [F in ClientField]?: string | null };
+
+export type Client = { id: string; name: string; updatedAt: string } & { [F in ClientField]: string | null };
+
+export interface ClientListResponse {
+  data: Client[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export function hasClientData(c: ClientData): boolean {
+  return CLIENT_DATA_FIELDS.some((f) => c[f]?.trim());
+}
+
+/** Parte "cliente + endereço" de uma OS. */
+export function orderClientData(o: { clientName: string } & { [F in ClientField]?: string | null }): ClientData {
+  const data: ClientData = { name: o.clientName };
+  for (const f of CLIENT_FIELDS) data[f] = o[f];
+  return data;
+}
+
+export function clientDataChanged(a: ClientData, b: ClientData): boolean {
+  return (['name', ...CLIENT_FIELDS] as const).some((f) => (a[f] ?? '').trim() !== (b[f] ?? '').trim());
+}
+
+const clientShape = {
+  name: z.string().trim().min(1, 'Informe o nome do cliente').max(120),
+  phone: optText(30),
+  email: optText(120),
+  cpf: optText(20),
+  cnpj: optText(24),
+  zipCode: optText(12),
+  address: optText(160),
+  addressNumber: optText(20),
+  neighborhood: optText(80),
+  city: optText(80),
+  state: optText(2).transform((v) => v?.toUpperCase()),
+};
+
+/** Edição na tela Clientes. */
+export const clientInputSchema = z.object(clientShape).superRefine((v, ctx) => {
+  if (!hasClientData(v)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['name'],
+      message: 'Informe ao menos um dado além do nome (telefone, e-mail, CPF, CNPJ ou endereço)',
+    });
+  }
+});
+export type ClientParsed = z.output<typeof clientInputSchema>;
+
+/** Consulta feita antes de salvar a OS, para saber se o cadastro vai mudar. */
+export const clientPreviewSchema = z.object({ ...clientShape, clientId: z.string().uuid().optional().nullable() });
+export type ClientPreview = z.output<typeof clientPreviewSchema>;
+
+/** O que fazer quando a OS traz dado diferente do cadastro. */
+export const CLIENT_DECISIONS = ['update', 'keep', 'new'] as const;
+export type ClientDecision = (typeof CLIENT_DECISIONS)[number];
+
+export interface ClientChange {
+  field: 'name' | ClientField;
+  from: string;
+  to: string;
+}
+
+export type ClientSyncPreview =
+  | { action: 'none' | 'create' | 'complete' }
+  | { action: 'conflict'; clientName: string; changes: ClientChange[]; canBeNew: boolean };
+
 /* ---------- Desconto ---------- */
 
 export const DISCOUNT_TYPES = ['valor', 'percentual'] as const;
@@ -140,6 +219,9 @@ export const orderInputSchema = z
     ),
     status: z.enum(ORDER_STATUS).default('aberta'),
     items: z.array(orderItemSchema).max(100).default([]),
+    /** Cadastro escolhido na lista de sugestões (não é gravado na OS). */
+    clientId: z.string().uuid().optional().nullable(),
+    clientDecision: z.enum(CLIENT_DECISIONS).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.entryDate && v.exitDate && v.exitDate < v.entryDate) {

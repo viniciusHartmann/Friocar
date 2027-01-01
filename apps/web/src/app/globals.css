@@ -26,6 +26,14 @@
   body {
   @apply bg-slate-50 text-slate-800 antialiased;
 }
+
+  /* O Tailwind 4 deixa botões com a seta comum; aqui tudo que é clicável mostra a mãozinha. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
 }
 
 @utility card {

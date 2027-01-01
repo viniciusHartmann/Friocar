@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrderListResponse, OrderParsed, ServiceOrder, serviceKey } from '@friocar/shared';
+import { ClientsService } from '../clients/clients.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { fromDbOrder, fromDbRow, toDbPayload } from './orders.mapper';
 
@@ -21,7 +22,10 @@ export interface ListQuery {
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly clients: ClientsService,
+  ) {}
 
   async list(q: ListQuery): Promise<OrderListResponse> {
     const from = (q.page - 1) * q.pageSize;
@@ -111,6 +115,7 @@ export class OrdersService {
       }
       this.fail('salvar', error);
     }
+    await this.clients.syncFromOrder(input, current, userEmail);
     return this.get(data as string);
   }
 

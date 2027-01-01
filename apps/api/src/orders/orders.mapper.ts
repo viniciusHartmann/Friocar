@@ -5,7 +5,8 @@ const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUppe
 
 /** Converte o corpo validado (camelCase) no JSON esperado pela função SQL (snake_case). */
 export function toDbPayload(input: OrderParsed) {
-  const { items, ...fields } = input;
+  // clientId e clientDecision só servem ao cadastro de clientes.
+  const { items, clientId, clientDecision, ...fields } = input;
   const order: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) order[toSnake(k)] = v ?? null;
   // Parcelas só existem para cartão de crédito.

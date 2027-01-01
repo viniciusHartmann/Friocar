@@ -2,6 +2,12 @@
 
 import {
   calcOrderTotals,
+  CLIENT_FIELDS,
+  clientDataChanged,
+  orderClientData,
+  type Client,
+  type ClientDecision,
+  type ClientSyncPreview,
   CREDIT_CARD,
   formatPercent,
   MAX_INSTALLMENTS,
@@ -15,9 +21,11 @@ import {
 import { CarFront, ClipboardList, MapPin, Plus, Search, Save, Trash2, User, Wrench, CheckCircle2, RotateCcw, Lock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ClientConflictDialog } from '@/components/ClientConflictDialog';
+import { ClientSelect } from '@/components/ClientSelect';
 import { ServiceSelect } from '@/components/ServiceSelect';
 import { api, ApiError } from '@/lib/api';
-import { brl, todayISO } from '@/lib/format';
+import { brl, maskCnpj, maskCpf, todayISO } from '@/lib/format';
 import { formatCep, lookupCep, onlyDigits, searchStreet, type Address } from '@/lib/viacep';
 
 const TEXT_FIELDS = [
@@ -29,23 +37,6 @@ const TEXT_FIELDS = [
 type TextField = (typeof TEXT_FIELDS)[number];
 
 interface ItemState { quantity: string; serviceId: string; description: string; unitPrice: string }
-
-function maskCpf(raw: string) {
-  const d = onlyDigits(raw).slice(0, 11);
-  return d
-    .replace(/^(\d{3})(\d)/, '$1.$2')
-    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
-}
-
-function maskCnpj(raw: string) {
-  const d = onlyDigits(raw).slice(0, 14);
-  return d
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3/$4')
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, '$1.$2.$3/$4-$5');
-}
 
 const num = (s: string) => Number(String(s).replace(',', '.'));
 
@@ -81,6 +72,10 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
   const [addrMsg, setAddrMsg] = useState('');
   const [addrBusy, setAddrBusy] = useState(false);
   const [candidates, setCandidates] = useState<Address[]>([]);
+
+  /** Cadastro escolhido na lista de sugestões. */
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<{ preview: Extract<ClientSyncPreview, { action: 'conflict' }>; status: OrderStatus } | null>(null);
 
   const [services, setServices] = useState<Service[]>([]);
   const [servicesError, setServicesError] = useState('');
@@ -123,6 +118,20 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
       city: a.city || s.city,
       state: a.state || s.state,
     }));
+  }
+
+  /** Preenche Cliente e Endereço com o cadastro escolhido. */
+  function applyClient(c: Client) {
+    setClientId(c.id);
+    setValues((s) => ({
+      ...s,
+      ...Object.fromEntries(CLIENT_FIELDS.map((f) => [f, c[f] ?? ''])),
+      clientName: c.name,
+      city: c.city ?? 'Joinville',
+      state: c.state ?? 'SC',
+    }));
+    setCandidates([]);
+    setAddrMsg('');
   }
 
   async function onCepChange(raw: string) {
@@ -181,13 +190,16 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     }));
   }
 
-  async function save(nextStatus: OrderStatus) {
+  async function save(nextStatus: OrderStatus, clientDecision?: ClientDecision) {
+    setConflict(null);
     setFormError('');
     setNotice('');
     const cleanItems = items.filter((i) => i.description.trim() || i.unitPrice.trim());
     const payload = {
       ...values,
       status: nextStatus,
+      clientId,
+      clientDecision,
       discountType: discount.value.trim() ? discount.type : null,
       discountValue: discount.value.trim() ? num(discount.value) : null,
       items: cleanItems.map((i) => ({
@@ -209,6 +221,18 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
     setErrors({});
     setBusy(true);
     try {
+      const client = orderClientData(parsed.data);
+      if (!clientDecision && (!initial || clientDataChanged(client, orderClientData(initial)))) {
+        // Se a consulta falhar, salva a OS: a API não sobrescreve o cadastro sem a decisão.
+        const preview = await api<ClientSyncPreview>('/clients/preview', {
+          method: 'POST',
+          body: JSON.stringify({ ...client, clientId }),
+        }).catch(() => null);
+        if (preview?.action === 'conflict') {
+          setConflict({ preview, status: nextStatus });
+          return;
+        }
+      }
       const saved = initial
         ? await api<ServiceOrder>(`/orders/${initial.id}`, { method: 'PUT', body: JSON.stringify(payload) })
         : await api<ServiceOrder>('/orders', { method: 'POST', body: JSON.stringify(payload) });
@@ -252,7 +276,10 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
       <section className="card">
         <h2 className="section-title"><User size={16} /> Cliente</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          {field('clientName', 'Nome', { required: true, className: 'sm:col-span-2' })}
+          <div className="sm:col-span-2">
+            <ClientSelect value={values.clientName} error={errors.clientName} onSelect={applyClient}
+              onChange={(name) => { set('clientName', name); setClientId(null); }} />
+          </div>
           {field('phone', 'Telefone / WhatsApp', { type: 'tel', inputMode: 'tel', placeholder: '(47) 99999-9999' })}
           {field('email', 'E-mail', { type: 'email' })}
           {field('cpf', 'CPF', { inputMode: 'numeric', placeholder: '000.000.000-00', onValue: (v) => set('cpf', maskCpf(v)) })}
@@ -467,6 +494,11 @@ export function OrderForm({ initial, onSaved }: { initial?: ServiceOrder; onSave
           </>
         )}
       </div>
+
+      {conflict && (
+        <ClientConflictDialog conflict={conflict.preview} onCancel={() => setConflict(null)}
+          onDecide={(decision) => void save(conflict.status, decision)} />
+      )}
     </form>
   );
 }
